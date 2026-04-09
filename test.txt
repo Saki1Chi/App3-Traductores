@@ -1,0 +1,75 @@
+program ejemplo {
+    // Declaraciones de variables
+    int a, b, c;
+    float x;
+    char ch;
+    int arr[5];
+
+    // Asignaciones simples
+    a = 10;
+    b = 3;
+    x = 2.5;
+    ch = 'A';
+    arr[0] = 100;
+
+    // Expresion aritmetica: c = a + b * 2
+    c = a + b * 2;
+
+    // Expresion mixta int + float -> float
+    x = a + x;
+
+    // BLOQUE_IF con else
+    if (a > b) {
+        print(a, b);
+    } else {
+        print(b, a);
+    }
+
+    // BLOQUE_FOR: recorre el arreglo
+    int i;
+    for (i = 0; i < 5; i = i + 1) {
+        arr[i] = i * a;
+        print(arr[i]);
+    }
+
+    // BLOQUE_WHILE
+    while (b > 0) {
+        b = b - 1;
+    }
+
+    // BLOQUE_DO
+    do {
+        a = a - 1;
+    } while (a > 5);
+
+    // BLOQUE_SWITCH
+    switch (c) {
+        case 8:
+            print(c);
+        case 16:
+            print(a);
+        default:
+            print(b);
+    }
+
+    // IN - lectura de datos
+    input(a, b);
+
+    // Expresion logica con &&
+    if (a > 0 && b > 0) {
+        c = a + b;
+    } else {
+        c = 0;
+    }
+
+    // Operador NOT
+    if (!a) {
+        print(c);
+    }
+
+    // OUT - salida
+    print(a, b, c);
+
+    // RETURN
+    return c;
+}

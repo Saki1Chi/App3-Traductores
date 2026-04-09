@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Documentación – Analizador Semántico y Generador de Código Intermedio</title>
+<style>
+  /* ── tipografía y base ── */
+  @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&family=Source+Code+Pro:wght@400;600&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Source Sans 3', 'Segoe UI', Arial, sans-serif;
+    font-size: 11pt;
+    color: #1a1a2e;
+    background: #f5f5f7;
+    line-height: 1.65;
+  }
+  /* ── portada ── */
+  .cover {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 60px 40px;
+    page-break-after: always;
+  }
+  .cover .institution { font-size: 13pt; opacity: .75; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+  .cover .department  { font-size: 11pt; opacity: .6;  margin-bottom: 48px; }
+  .cover .badge {
+    width: 90px; height: 90px; border-radius: 50%;
+    background: rgba(255,255,255,.12);
+    border: 2px solid rgba(255,255,255,.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px; margin: 0 auto 32px;
+  }
+  .cover h1 { font-size: 28pt; font-weight: 700; line-height: 1.2; margin-bottom: 12px; }
+  .cover h2 { font-size: 16pt; font-weight: 300; opacity: .85; margin-bottom: 48px; }
+  .cover .divider { width: 80px; height: 3px; background: #e94560; margin: 0 auto 48px; border-radius: 2px; }
+  .cover .meta-grid {
+    display: grid; grid-template-columns: auto auto;
+    gap: 8px 24px; text-align: left;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 12px;
+    padding: 28px 36px;
+    max-width: 520px;
+  }
+  .cover .meta-grid .label { font-weight: 600; opacity: .7; font-size: 9pt; text-transform: uppercase; letter-spacing: 1px; }
+  .cover .meta-grid .value { font-size: 11pt; }
+  .cover .date { margin-top: 40px; opacity: .55; font-size: 10pt; }
+  /* ── contenido ── */
+  .content { max-width: 860px; margin: 0 auto; padding: 0 32px; }
+  /* ── TOC ── */
+  .toc-wrap {
+    background: white;
+    padding: 60px 64px;
+    margin: 40px auto;
+    max-width: 860px;
+    box-shadow: 0 2px 20px rgba(0,0,0,.08);
+    border-radius: 8px;
+    page-break-after: always;
+  }
+  .toc-wrap h2 { font-size: 22pt; color: #1a1a2e; margin-bottom: 32px; border-bottom: 3px solid #e94560; padding-bottom: 12px; }
+  .toc-entry {
+    display: flex; align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px dotted #ddd;
+    font-size: 11pt;
+  }
+  .toc-entry.main { font-weight: 700; font-size: 12pt; padding: 11px 0; background: #f9f9f9; padding-left: 8px; border-radius: 4px; margin: 4px 0; border-bottom: none; }
+  .toc-entry .toc-num  { color: #e94560; font-weight: 700; min-width: 44px; }
+  .toc-entry .toc-title { flex: 1; }
+  /* ── sección ── */
+  .section {
+    background: white;
+    padding: 60px 64px;
+    margin: 40px auto;
+    max-width: 860px;
+    box-shadow: 0 2px 20px rgba(0,0,0,.08);
+    border-radius: 8px;
+    page-break-after: always;
+  }
+  .section-header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 36px;
+    padding-bottom: 16px;
+    border-bottom: 3px solid #0f3460;
+  }
+  .section-num {
+    background: #0f3460; color: white;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14pt; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .section-header h2 { font-size: 18pt; color: #1a1a2e; }
+  h3 { font-size: 13pt; color: #0f3460; margin: 28px 0 10px; border-left: 4px solid #e94560; padding-left: 12px; }
+  h4 { font-size: 11pt; color: #16213e; margin: 18px 0 6px; font-weight: 600; }
+  p  { margin-bottom: 10px; }
+  /* ── tablas ── */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 10pt; }
+  thead tr { background: #0f3460; color: white; }
+  thead th { padding: 10px 14px; text-align: left; font-weight: 600; }
+  tbody tr:nth-child(even) { background: #f0f4f8; }
+  tbody td { padding: 8px 14px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  /* ── código ── */
+  pre, code {
+    font-family: 'Source Code Pro', 'Consolas', 'Courier New', monospace;
+    font-size: 9.5pt;
+  }
+  pre {
+    background: #1a1a2e;
+    color: #e2e8f0;
+    padding: 20px 24px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 12px 0 20px;
+    border-left: 4px solid #e94560;
+    line-height: 1.5;
+  }
+  code { background: #eef2f7; color: #c0392b; padding: 2px 6px; border-radius: 4px; }
+  /* ── diagramas ASCII ── */
+  .diagram {
+    background: #f8fafc;
+    border: 2px solid #0f3460;
+    border-radius: 8px;
+    padding: 20px 24px;
+    font-family: 'Source Code Pro', monospace;
+    font-size: 9pt;
+    line-height: 1.4;
+    overflow-x: auto;
+    margin: 16px 0;
+    white-space: pre;
+  }
+  /* ── badges ── */
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .badge-item {
+    background: #0f3460; color: white;
+    padding: 4px 12px; border-radius: 20px; font-size: 9pt; font-weight: 600;
+  }
+  .badge-item.green  { background: #27ae60; }
+  .badge-item.red    { background: #e94560; }
+  .badge-item.orange { background: #e67e22; }
+  .badge-item.gray   { background: #95a5a6; }
+  /* ── info box ── */
+  .info-box {
+    background: #eaf4fb;
+    border-left: 5px solid #2980b9;
+    border-radius: 0 8px 8px 0;
+    padding: 14px 20px;
+    margin: 16px 0;
+    font-size: 10pt;
+  }
+  .warn-box {
+    background: #fef9e7;
+    border-left: 5px solid #f39c12;
+    border-radius: 0 8px 8px 0;
+    padding: 14px 20px;
+    margin: 16px 0;
+    font-size: 10pt;
+  }
+  /* ── flujo de fases ── */
+  .pipeline {
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 4px; margin: 20px 0;
+  }
+  .phase {
+    background: #0f3460; color: white;
+    padding: 10px 16px; border-radius: 6px;
+    font-size: 9.5pt; font-weight: 600; text-align: center;
+  }
+  .arrow { color: #e94560; font-size: 18pt; font-weight: 700; }
+  /* ── lista decorada ── */
+  ul.fancy { list-style: none; padding: 0; }
+  ul.fancy li { padding: 5px 0 5px 22px; position: relative; }
+  ul.fancy li::before { content: "▸"; color: #e94560; position: absolute; left: 0; }
+  /* ── print ── */
+  @media print {
+    body { background: white; font-size: 10pt; }
+    .cover { min-height: auto; padding: 40px; }
+    .section, .toc-page { box-shadow: none; margin: 0; border-radius: 0; }
+    pre { color-adjust: exact; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════ PORTADA -->
+<div class="cover">
+  <div class="institution">Instituto Tecnológico de Estudios Superiores</div>
+  <div class="department">Ingeniería en Sistemas Computacionales &nbsp;·&nbsp; Traductores de Lenguaje II</div>
+
+  <div class="badge">⚙</div>
+
+  <h1>Analizador Semántico<br>y Generador de<br>Código Intermedio</h1>
+  <h2>Actividad 3 — Escritura de Gramáticas</h2>
+  <div class="divider"></div>
+
+  <div class="meta-grid">
+    <span class="label">Alumno</span>      <span class="value">Sergio Heriberto Masao Herrera Hueda</span>
+    <span class="label">Materia</span>     <span class="value">Traductores de Lenguaje II</span>
+    <span class="label">Actividad</span>   <span class="value">App3 — Análisis Semántico</span>
+    <span class="label">Lenguaje</span>    <span class="value">Python 3.11</span>
+    <span class="label">Plataforma</span>  <span class="value">Windows 11 Home</span>
+    <span class="label">Fecha</span>       <span class="value">Abril 2026</span>
+  </div>
+  <div class="date">Documento generado: 2026-04-09</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ ÍNDICE -->
+<div class="toc-wrap">
+  <h2>Tabla de Contenido</h2>
+
+  <div class="toc-entry main"><span class="toc-num">1</span><span class="toc-title">Diseño del Analizador Completo</span></div>
+  <div class="toc-entry"><span class="toc-num">1.1</span><span class="toc-title">Arquitectura y flujo de fases</span></div>
+  <div class="toc-entry"><span class="toc-num">1.2</span><span class="toc-title">Gramática del lenguaje (diagramas BNF)</span></div>
+  <div class="toc-entry"><span class="toc-num">1.3</span><span class="toc-title">Componentes léxicos y tokens</span></div>
+  <div class="toc-entry"><span class="toc-num">1.4</span><span class="toc-title">Reglas semánticas por nodo del ASA</span></div>
+  <div class="toc-entry"><span class="toc-num">1.5</span><span class="toc-title">Tablas de tipo</span></div>
+  <div class="toc-entry"><span class="toc-num">1.6</span><span class="toc-title">Metodología: Descenso Recursivo</span></div>
+
+  <div class="toc-entry main"><span class="toc-num">2</span><span class="toc-title">Manual Técnico</span></div>
+  <div class="toc-entry"><span class="toc-num">2.1</span><span class="toc-title">Descripción de módulos y funciones principales</span></div>
+  <div class="toc-entry"><span class="toc-num">2.2</span><span class="toc-title">Lenguaje, versión y entorno</span></div>
+  <div class="toc-entry"><span class="toc-num">2.3</span><span class="toc-title">Ventajas del diseño</span></div>
+  <div class="toc-entry"><span class="toc-num">2.4</span><span class="toc-title">Limitaciones conocidas</span></div>
+
+  <div class="toc-entry main"><span class="toc-num">3</span><span class="toc-title">Manual de Usuario</span></div>
+  <div class="toc-entry"><span class="toc-num">3.1</span><span class="toc-title">Requisitos de instalación</span></div>
+  <div class="toc-entry"><span class="toc-num">3.2</span><span class="toc-title">Ejecución del programa</span></div>
+  <div class="toc-entry"><span class="toc-num">3.3</span><span class="toc-title">Formato de entrada</span></div>
+  <div class="toc-entry"><span class="toc-num">3.4</span><span class="toc-title">Salidas generadas</span></div>
+  <div class="toc-entry"><span class="toc-num">3.5</span><span class="toc-title">Mensajes de error</span></div>
+
+  <div class="toc-entry main"><span class="toc-num">4</span><span class="toc-title">Listado de Programas Fuente</span></div>
+
+  <div class="toc-entry main"><span class="toc-num">5</span><span class="toc-title">Programas de Prueba</span></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ §1 DISEÑO -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">1</div>
+    <h2>Diseño del Analizador Completo</h2>
+  </div>
+
+  <h3>1.1 Arquitectura y Flujo de Fases</h3>
+  <p>El analizador se divide en <strong>6 fases secuenciales</strong>, cada una alimentando a la siguiente:</p>
+  <div class="pipeline">
+    <div class="phase">Programa<br>fuente (.txt)</div>
+    <div class="arrow">→</div>
+    <div class="phase">Análisis<br>Léxico</div>
+    <div class="arrow">→</div>
+    <div class="phase">Análisis<br>Sintáctico</div>
+    <div class="arrow">→</div>
+    <div class="phase">Análisis<br>Semántico</div>
+    <div class="arrow">→</div>
+    <div class="phase">ASA<br>Anotado</div>
+    <div class="arrow">→</div>
+    <div class="phase">Código<br>Intermedio</div>
+  </div>
+
+  <table>
+    <thead><tr><th>Fase</th><th>Módulo</th><th>Entrada</th><th>Salida</th></tr></thead>
+    <tbody>
+      <tr><td>Léxico</td><td><code>lexer.py</code></td><td>Texto fuente</td><td>Lista de tokens</td></tr>
+      <tr><td>Sintáctico</td><td><code>parser.py</code></td><td>Lista de tokens</td><td>ASA (árbol sin tipos)</td></tr>
+      <tr><td>Semántico</td><td><code>semantic.py</code></td><td>ASA + tabla de símbolos</td><td>ASA anotado + errores</td></tr>
+      <tr><td>Generación</td><td><code>codegen.py</code></td><td>ASA anotado</td><td>Código TAC</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.2 Gramática del Lenguaje (Diagramas en BNF)</h3>
+  <p>La gramática sigue los diagramas de ferrocarril de la actividad. Se muestra en notación BNF extendida:</p>
+
+  <div class="diagram">INICIO    →  'program' ID BLOQUE
+
+BLOQUE    →  '{' ORDEN* '}'
+
+ORDEN     →  DEC_VAR
+           | BLOQUE_IF
+           | BLOQUE_WHILE
+           | BLOQUE_DO
+           | BLOQUE_FOR
+           | BLOQUE_SWITCH
+           | BLOQUE
+           | OUT
+           | IN
+           | 'return' E ';'
+           | variable '=' E ';'
+           | E ';'
+
+TIPO      →  'int' | 'float' | 'char'
+
+CONS      →  INT_LIT | FLOAT_LIT | CHAR_LIT
+
+DEC_VAR   →  TIPO ID ('[' CONS ']')? (',' ID ('[' CONS ']')?)* ';'
+
+variable  →  ID | ID '[' E ']'
+
+E         →  e1 ('||' e1)*
+e1        →  e2 ('&&' e2)*
+e2        →  '!' e3  |  e3
+e3        →  e4 (('=='|'!='|'&lt;'|'>'|'&lt;='|'>=') e4)*
+e4        →  e5 (('+'|'-') e5)*
+e5        →  e6 (('*'|'/'|'%') e6)*
+e6        →  '+' e6  |  '-' e6  |  OP
+
+OP        →  ID ('[' E ']')?  |  CONS  |  '(' E ')'
+
+BLOQUE_IF     →  'if' '(' E ')' ORDEN ('else' ORDEN)?
+BLOQUE_WHILE  →  'while' '(' E ')' ORDEN
+BLOQUE_DO     →  'do' ORDEN 'while' '(' E ')' ';'
+BLOQUE_FOR    →  'for' '(' ID '=' E ';' E ';' ID '=' E ')' ORDEN
+BLOQUE_SWITCH →  'switch' '(' E ')' '{' case_item+ '}'
+case_item     →  ('case' E ':' | 'default' ':') ORDEN*
+
+OUT       →  'print' '(' E (',' E)* ')' ';'
+IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
+
+  <p><strong>Jerarquía de precedencia de operadores</strong> (de menor a mayor):</p>
+  <table>
+    <thead><tr><th>Nivel</th><th>Operadores</th><th>Regla</th><th>Asociatividad</th></tr></thead>
+    <tbody>
+      <tr><td>1 (menor)</td><td><code>||</code></td><td>E</td><td>Izquierda</td></tr>
+      <tr><td>2</td><td><code>&amp;&amp;</code></td><td>e1</td><td>Izquierda</td></tr>
+      <tr><td>3</td><td><code>!</code></td><td>e2</td><td>Derecha (unario)</td></tr>
+      <tr><td>4</td><td><code>== != &lt; &gt; &lt;= &gt;=</code></td><td>e3</td><td>Izquierda</td></tr>
+      <tr><td>5</td><td><code>+ -</code></td><td>e4</td><td>Izquierda</td></tr>
+      <tr><td>6</td><td><code>* / %</code></td><td>e5</td><td>Izquierda</td></tr>
+      <tr><td>7 (mayor)</td><td><code>+ - (unario)</code></td><td>e6</td><td>Derecha</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.3 Componentes Léxicos y Tokens</h3>
+  <p>El lexer reconoce las siguientes categorías de tokens:</p>
+
+  <table>
+    <thead><tr><th>Categoría</th><th>Token (TT.)</th><th>Patrón / Ejemplos</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Palabras reservadas</strong></td><td>PROGRAM, INT, FLOAT, CHAR, IF, ELSE, WHILE, DO, FOR, SWITCH, CASE, DEFAULT, RETURN, PRINT, INPUT</td><td>Texto exacto</td></tr>
+      <tr><td><strong>Identificador</strong></td><td>ID</td><td><code>[a-zA-Z_][a-zA-Z0-9_]*</code></td></tr>
+      <tr><td><strong>Literal entero</strong></td><td>INT_LIT</td><td><code>[0-9]+</code> → ej. <code>42</code></td></tr>
+      <tr><td><strong>Literal flotante</strong></td><td>FLOAT_LIT</td><td><code>[0-9]+\.[0-9]+</code> → ej. <code>3.14</code></td></tr>
+      <tr><td><strong>Literal carácter</strong></td><td>CHAR_LIT</td><td><code>'x'</code> o <code>'\n'</code></td></tr>
+      <tr><td><strong>Operadores aritméticos</strong></td><td>PLUS, MINUS, MUL, DIV, MOD</td><td><code>+ - * / %</code></td></tr>
+      <tr><td><strong>Operadores comparación</strong></td><td>EQ, NEQ, LT, GT, LE, GE</td><td><code>== != &lt; &gt; &lt;= &gt;=</code></td></tr>
+      <tr><td><strong>Operadores lógicos</strong></td><td>AND, OR, NOT</td><td><code>&amp;&amp; || !</code></td></tr>
+      <tr><td><strong>Asignación</strong></td><td>ASSIGN</td><td><code>=</code></td></tr>
+      <tr><td><strong>Delimitadores</strong></td><td>LPAREN, RPAREN, LBRACE, RBRACE, LBRACKET, RBRACKET, SEMI, COMMA, COLON</td><td><code>( ) { } [ ] ; , :</code></td></tr>
+      <tr><td><strong>Fin de archivo</strong></td><td>EOF</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <div class="info-box">
+    <strong>Comentarios:</strong> El lexer elimina automáticamente comentarios de línea (<code>//</code>) y de bloque (<code>/* */</code>) antes de tokenizar.
+  </div>
+
+  <h3>1.4 Reglas Semánticas por Nodo del ASA</h3>
+  <table>
+    <thead><tr><th>Nodo</th><th>Regla semántica</th><th>Acción</th></tr></thead>
+    <tbody>
+      <tr><td><code>DEC_VAR</code></td><td>∀ ID ∈ decls: sym[ID] = tipo</td><td>Declarar en tabla de símbolos; error si ya existe</td></tr>
+      <tr><td><code>ASIGN</code></td><td>var.tipo ← E.tipo</td><td>Verificar compatibilidad (OK / WARN / ERROR)</td></tr>
+      <tr><td><code>VAR</code></td><td>VAR.tipo = sym[ID].tipo</td><td>Error si ID no declarado; si arreglo verificar índice</td></tr>
+      <tr><td><code>CONST</code></td><td>INT_LIT→int, FLOAT_LIT→float, CHAR_LIT→char</td><td>Tipo inferido en el parser</td></tr>
+      <tr><td><code>BINOP aritmético</code></td><td>result = ARITH_TABLE[(t1,t2)]</td><td>Error si combinación inválida</td></tr>
+      <tr><td><code>BINOP comparación</code></td><td>result = bool si (t1,t2) ∈ COMPARE_VALID</td><td>Error si tipos incomparables</td></tr>
+      <tr><td><code>BINOP lógico</code></td><td>result = bool</td><td>Operandos deben ser int/float/char/bool</td></tr>
+      <tr><td><code>UNOP !</code></td><td>result = bool</td><td>Cualquier tipo</td></tr>
+      <tr><td><code>UNOP +/-</code></td><td>result = t del operando</td><td>Solo int/float/char</td></tr>
+      <tr><td><code>BLOQUE_IF</code></td><td>cond.tipo ∈ {int,char,bool}</td><td>Error si tipo no condicionable</td></tr>
+      <tr><td><code>BLOQUE_WHILE</code></td><td>cond.tipo ∈ {int,char,bool}</td><td>Ídem</td></tr>
+      <tr><td><code>BLOQUE_DO</code></td><td>cond.tipo ∈ {int,char,bool}</td><td>Cuerpo se analiza antes de la condición</td></tr>
+      <tr><td><code>BLOQUE_FOR</code></td><td>init_id y upd_id declarados; cond.tipo ∈ {int,char,bool}</td><td>Verifica tipos de init/update</td></tr>
+      <tr><td><code>BLOQUE_SWITCH</code></td><td>E.tipo ∈ {int,char}; case E.tipo ∈ {int,char}</td><td>Error si se usa float o bool</td></tr>
+      <tr><td><code>OUT</code></td><td>Cualquier tipo por argumento</td><td>Sin restricción de tipo</td></tr>
+      <tr><td><code>IN</code></td><td>Cada variable debe estar declarada</td><td>Error si no declarada</td></tr>
+      <tr><td><code>RETURN</code></td><td>Cualquier tipo</td><td>Gramática sin tipo de retorno explícito</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.5 Tablas de Tipo</h3>
+
+  <h4>Operadores Aritméticos (+, -, *, /, %)</h4>
+  <table>
+    <thead><tr><th>op1 \ op2</th><th>int</th><th>float</th><th>char</th></tr></thead>
+    <tbody>
+      <tr><td><strong>int</strong></td>  <td>int</td>  <td>float</td><td>int</td></tr>
+      <tr><td><strong>float</strong></td><td>float</td><td>float</td><td>float</td></tr>
+      <tr><td><strong>char</strong></td> <td>int</td>  <td>float</td><td>int</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Operadores de Comparación (==, !=, &lt;, &gt;, &lt;=, &gt;=)</h4>
+  <table>
+    <thead><tr><th>op1 \ op2</th><th>int</th><th>float</th><th>char</th></tr></thead>
+    <tbody>
+      <tr><td><strong>int</strong></td>  <td>bool</td><td>bool</td><td>bool</td></tr>
+      <tr><td><strong>float</strong></td><td>bool</td><td>bool</td><td>bool</td></tr>
+      <tr><td><strong>char</strong></td> <td>bool</td><td>—</td>  <td>bool</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Compatibilidad de Asignación (target ← source)</h4>
+  <table>
+    <thead><tr><th>source \ target</th><th>int</th><th>float</th><th>char</th></tr></thead>
+    <tbody>
+      <tr><td><strong>int</strong></td>  <td style="color:green">OK</td>   <td style="color:green">OK (ampliación)</td><td style="color:orange">WARN</td></tr>
+      <tr><td><strong>float</strong></td><td style="color:orange">WARN</td><td style="color:green">OK</td>            <td style="color:red">ERROR</td></tr>
+      <tr><td><strong>char</strong></td> <td style="color:green">OK</td>   <td style="color:green">OK (ampliación)</td><td style="color:green">OK</td></tr>
+      <tr><td><strong>bool</strong></td> <td style="color:green">OK</td>   <td style="color:green">OK</td>            <td style="color:orange">WARN</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.6 Metodología: Descenso Recursivo</h3>
+  <p>El parser implementa <strong>descenso recursivo predictivo</strong> (LL(1) con lookahead limitado). Cada regla gramatical tiene un método correspondiente:</p>
+  <div class="info-box">
+    <strong>Ventaja del descenso recursivo:</strong> La estructura del parser refleja directamente la gramática, lo que facilita la depuración, extensión y comprensión del código.
+  </div>
+  <p>Para la ambigüedad entre <em>asignación</em> y <em>expresión</em> cuando el token actual es un <code>ID</code>, se utiliza exploración hacia adelante (<em>peek-ahead</em>) de hasta 3 tokens para determinar si sigue un <code>=</code> después del posible índice de arreglo.</p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ §2 MANUAL TÉCNICO -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">2</div>
+    <h2>Manual Técnico</h2>
+  </div>
+
+  <h3>2.1 Módulos y Funciones Principales</h3>
+
+  <h4>lexer.py — Clase <code>Lexer</code></h4>
+  <table>
+    <thead><tr><th>Método</th><th>Descripción</th></tr></thead>
+    <tbody>
+      <tr><td><code>tokenize()</code></td><td>Punto de entrada. Recorre el texto fuente carácter a carácter y retorna la lista completa de tokens.</td></tr>
+      <tr><td><code>_skip()</code></td><td>Consume espacios en blanco y comentarios (<code>//</code> y <code>/* */</code>) sin generar tokens.</td></tr>
+      <tr><td><code>_read_num()</code></td><td>Reconoce literales enteros y flotantes; determina el tipo por la presencia del punto decimal.</td></tr>
+      <tr><td><code>_read_char()</code></td><td>Procesa literales de carácter entre comillas simples, incluyendo secuencias de escape (<code>\n \t \\</code>).</td></tr>
+      <tr><td><code>_read_id()</code></td><td>Lee identificadores y los contrasta con el diccionario <code>KEYWORDS</code> para asignar el token correcto.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>ast_nodes.py — Jerarquía de Nodos</h4>
+  <table>
+    <thead><tr><th>Clase</th><th>Representa</th><th>Atributo semántico</th></tr></thead>
+    <tbody>
+      <tr><td><code>ProgramNode</code></td><td>Programa completo</td><td>—</td></tr>
+      <tr><td><code>BlockNode</code></td><td>Bloque <code>{ ORDEN* }</code></td><td>—</td></tr>
+      <tr><td><code>DeclVarNode</code></td><td>Declaración de variables</td><td><code>tipo</code></td></tr>
+      <tr><td><code>AssignNode</code></td><td>Asignación <code>var = E</code></td><td><code>sem_type</code></td></tr>
+      <tr><td><code>IfNode / WhileNode / DoWhileNode / ForNode / SwitchNode</code></td><td>Estructuras de control</td><td>—</td></tr>
+      <tr><td><code>PrintNode / InputNode</code></td><td>E/S</td><td>—</td></tr>
+      <tr><td><code>BinOpNode</code></td><td>Operación binaria</td><td><code>sem_type</code></td></tr>
+      <tr><td><code>UnaryOpNode</code></td><td>Operación unaria</td><td><code>sem_type</code></td></tr>
+      <tr><td><code>VarNode</code></td><td>Referencia a variable</td><td><code>sem_type</code></td></tr>
+      <tr><td><code>ConstNode</code></td><td>Constante literal</td><td><code>sem_type</code> (desde el parser)</td></tr>
+    </tbody>
+  </table>
+  <p>Todos los nodos heredan de <code>Node</code> que provee:</p>
+  <ul class="fancy">
+    <li><code>tree_str()</code> — imprime el árbol en formato ASCII jerárquico</li>
+    <li><code>sem_type</code> — atributo sintetizado anotado por el analizador semántico</li>
+    <li><code>children()</code> — lista de nodos hijos (para recorridos)</li>
+  </ul>
+
+  <h4>parser.py — Clase <code>Parser</code></h4>
+  <table>
+    <thead><tr><th>Método</th><th>Regla gramatical</th></tr></thead>
+    <tbody>
+      <tr><td><code>parse_program()</code></td><td>INICIO → program ID BLOQUE</td></tr>
+      <tr><td><code>parse_bloque()</code></td><td>BLOQUE → { ORDEN* }</td></tr>
+      <tr><td><code>parse_orden()</code></td><td>Dispatcher de ORDEN (decide por token actual)</td></tr>
+      <tr><td><code>parse_dec_var()</code></td><td>DEC_VAR → TIPO ID ('[' CONS ']')? ...</td></tr>
+      <tr><td><code>parse_assign_or_expr()</code></td><td>variable = E ; | E ;</td></tr>
+      <tr><td><code>parse_E() .. _parse_op()</code></td><td>Jerarquía completa de expresiones E→e1→…→OP</td></tr>
+      <tr><td><code>parse_bloque_if/while/do/for/switch()</code></td><td>Estructuras de control</td></tr>
+      <tr><td><code>_peek_is_assign()</code></td><td>Lookahead para distinguir asignación de expresión</td></tr>
+    </tbody>
+  </table>
+
+  <h4>symbol_table.py — Clase <code>SymbolTable</code></h4>
+  <table>
+    <thead><tr><th>Método</th><th>Descripción</th></tr></thead>
+    <tbody>
+      <tr><td><code>push_scope()</code></td><td>Agrega un nuevo ámbito (al entrar a un BLOQUE)</td></tr>
+      <tr><td><code>pop_scope()</code></td><td>Elimina el ámbito actual (al salir del BLOQUE)</td></tr>
+      <tr><td><code>declare(name, tipo, ...)</code></td><td>Declara un símbolo en el ámbito actual; retorna False si ya existe</td></tr>
+      <tr><td><code>lookup(name)</code></td><td>Busca desde el ámbito más interno hacia afuera (scoping estático)</td></tr>
+      <tr><td><code>display()</code></td><td>Muestra el catálogo global de símbolos declarados</td></tr>
+    </tbody>
+  </table>
+
+  <h4>semantic.py — Clase <code>SemanticAnalyzer</code></h4>
+  <table>
+    <thead><tr><th>Método</th><th>Descripción</th></tr></thead>
+    <tbody>
+      <tr><td><code>analyze(tree)</code></td><td>Punto de entrada; recorre el ASA y retorna lista de errores</td></tr>
+      <tr><td><code>visit(node)</code></td><td>Dispatcher por tipo de nodo (<code>v_NombreClase</code>)</td></tr>
+      <tr><td><code>v_DeclVarNode</code></td><td>Declara variables en la tabla de símbolos</td></tr>
+      <tr><td><code>v_AssignNode</code></td><td>Verifica compatibilidad de tipo en asignación</td></tr>
+      <tr><td><code>v_BinOpNode</code></td><td>Consulta ARITH_TABLE / COMPARE_VALID y anota tipo</td></tr>
+      <tr><td><code>v_ForNode</code></td><td>Verifica init_id, cond y upd_id</td></tr>
+      <tr><td><code>_arith(t1,t2,line)</code></td><td>Retorna tipo resultante de operación aritmética</td></tr>
+      <tr><td><code>_compare(t1,t2,op,line)</code></td><td>Verifica y retorna bool si tipos son comparables</td></tr>
+      <tr><td><code>assign_compat(target,source)</code></td><td>Retorna OK / NARROW / ERROR según tabla de compatibilidad</td></tr>
+    </tbody>
+  </table>
+
+  <h4>codegen.py — Clase <code>CodeGen</code></h4>
+  <table>
+    <thead><tr><th>Método</th><th>Instrucción TAC generada</th></tr></thead>
+    <tbody>
+      <tr><td><code>g_AssignNode</code></td><td><code>x = expr</code> o <code>x[i] = expr</code></td></tr>
+      <tr><td><code>g_BinOpNode</code></td><td><code>t = a op b</code></td></tr>
+      <tr><td><code>g_UnaryOpNode</code></td><td><code>t = op a</code></td></tr>
+      <tr><td><code>g_IfNode</code></td><td><code>ifFalse cond goto L</code> + <code>goto</code> + etiquetas</td></tr>
+      <tr><td><code>g_WhileNode</code></td><td><code>Lstart: ... ifFalse goto Lend ... goto Lstart</code></td></tr>
+      <tr><td><code>g_DoWhileNode</code></td><td><code>Lstart: body ... if cond goto Lstart</code></td></tr>
+      <tr><td><code>g_ForNode</code></td><td>init + <code>Lstart: ifFalse ... body ... upd ... goto Lstart</code></td></tr>
+      <tr><td><code>g_SwitchNode</code></td><td>Comparaciones individuales por case + saltos</td></tr>
+      <tr><td><code>_tmp()</code> / <code>_lbl()</code></td><td>Genera nombres únicos: <code>t1,t2,…</code> / <code>L1,L2,…</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 Lenguaje, Versión y Entorno</h3>
+  <table>
+    <thead><tr><th>Parámetro</th><th>Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Lenguaje de implementación</td><td>Python 3.11</td></tr>
+      <tr><td>Estándar del lenguaje objetivo</td><td>Gramática personalizada (basada en C)</td></tr>
+      <tr><td>Sistema operativo</td><td>Windows 11 Home (Single Language)</td></tr>
+      <tr><td>Editor utilizado</td><td>Claude Code (CLI) + VS Code</td></tr>
+      <tr><td>Dependencias externas</td><td>Ninguna (solo biblioteca estándar de Python)</td></tr>
+      <tr><td>Módulos Python utilizados</td><td><code>sys</code>, <code>os</code>, <code>io</code>, <code>enum</code></td></tr>
+      <tr><td>Archivos del proyecto</td><td>7 módulos Python + 1 archivo de prueba</td></tr>
+      <tr><td>Líneas de código totales</td><td>≈ 850 líneas</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.3 Ventajas del Diseño</h3>
+  <div class="badge-row">
+    <span class="badge-item green">Sin dependencias externas</span>
+    <span class="badge-item green">Código modular</span>
+    <span class="badge-item green">Fácil de extender</span>
+    <span class="badge-item green">Scoping estático</span>
+    <span class="badge-item green">Tipos inferidos automáticamente</span>
+  </div>
+  <ul class="fancy">
+    <li><strong>Modularidad total:</strong> cada fase es un módulo independiente con interfaz clara.</li>
+    <li><strong>Sin dependencias:</strong> solo usa la biblioteca estándar de Python 3, no requiere instalación adicional.</li>
+    <li><strong>Árbol anotado:</strong> los tipos semánticos quedan almacenados en el ASA, facilitando fases posteriores.</li>
+    <li><strong>Tabla de símbolos con scoping:</strong> soporta alcance léxico anidado mediante pila de diccionarios.</li>
+    <li><strong>Detección diferenciada de errores:</strong> distingue entre ERROR (fatal) y WARN (advertencia de precisión).</li>
+    <li><strong>TAC estándar:</strong> el código de tres direcciones generado es compatible con optimizadores convencionales.</li>
+    <li><strong>Extensible:</strong> agregar un nuevo tipo de nodo requiere solo añadir un método <code>v_NuevoNodo</code> y <code>g_NuevoNodo</code>.</li>
+  </ul>
+
+  <h3>2.4 Limitaciones Conocidas</h3>
+  <div class="warn-box">Las siguientes limitaciones son propias del alcance de la actividad y no representan errores de diseño.
+  </div>
+  <ul class="fancy">
+    <li><strong>Sin funciones definidas por el usuario:</strong> la gramática no incluye declaración de funciones con parámetros y tipo de retorno. El <code>return</code> acepta cualquier tipo.</li>
+    <li><strong>Aritmética de punteros no soportada:</strong> no existe el tipo puntero.</li>
+    <li><strong>Sin optimización del TAC:</strong> el código intermedio no aplica optimizaciones (eliminación de subexpresiones comunes, propagación de constantes).</li>
+    <li><strong>Arreglos unidimensionales únicamente:</strong> no se soportan arreglos multidimensionales.</li>
+    <li><strong>Sin verificación de rango de arreglos:</strong> no se valida en tiempo de compilación si el índice está fuera de rango.</li>
+    <li><strong>TAC no ejecutable directamente:</strong> se requiere un generador de código máquina adicional para ejecutar el código intermedio.</li>
+    <li><strong>Codificación:</strong> requiere que la terminal soporte UTF-8 (<code>sys.stdout.reconfigure</code> se aplica automáticamente en Windows).</li>
+  </ul>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ §3 MANUAL DE USUARIO -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">3</div>
+    <h2>Manual de Usuario</h2>
+  </div>
+
+  <h3>3.1 Requisitos de Instalación</h3>
+  <table>
+    <thead><tr><th>Requisito</th><th>Versión mínima</th><th>Verificación</th></tr></thead>
+    <tbody>
+      <tr><td>Python</td><td>3.9+</td><td><code>python --version</code></td></tr>
+      <tr><td>Sistema operativo</td><td>Windows 10/11, Linux, macOS</td><td>—</td></tr>
+      <tr><td>Espacio en disco</td><td>&lt; 1 MB</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <p>No se requiere instalar paquetes adicionales. Todos los módulos son de la biblioteca estándar de Python.</p>
+
+  <h3>3.2 Ejecución del Programa</h3>
+  <p>Desde la terminal, dentro de la carpeta <code>App3/</code>:</p>
+  <pre># Usar el archivo de prueba por defecto (test.txt)
+python main.py
+
+# Usar un archivo específico
+python main.py mi_programa.txt
+
+# Redirigir la salida a un archivo
+python main.py > salida.txt</pre>
+
+  <div class="info-box">
+    <strong>En Windows:</strong> si la terminal muestra error de codificación, asegurarse de que la terminal soporte UTF-8. El programa lo configura automáticamente vía <code>sys.stdout.reconfigure(encoding='utf-8')</code>.
+  </div>
+
+  <h3>3.3 Formato de Entrada</h3>
+  <p>El archivo de entrada debe ser texto plano (<code>.txt</code>) con la siguiente estructura:</p>
+  <pre>program &lt;nombre_programa&gt; {
+    // Declaraciones
+    int x, y;
+    float z;
+    char c;
+    int arreglo[10];
+
+    // Sentencias
+    x = 5;
+    y = x + 2;
+
+    if (x &gt; y) {
+        print(x);
+    } else {
+        print(y);
+    }
+
+    for (x = 0; x &lt; 10; x = x + 1) {
+        print(x);
+    }
+
+    while (y &gt; 0) {
+        y = y - 1;
+    }
+
+    do {
+        x = x + 1;
+    } while (x &lt; 5);
+
+    switch (x) {
+        case 1:
+            print(x);
+        default:
+            print(y);
+    }
+
+    input(x, y);
+    return x;
+}</pre>
+
+  <p><strong>Reglas de sintaxis del lenguaje:</strong></p>
+  <ul class="fancy">
+    <li>Todo programa debe comenzar con <code>program nombre { ... }</code></li>
+    <li>Las variables deben declararse antes de usarse (en el mismo bloque o en uno externo)</li>
+    <li>Toda sentencia termina con <code>;</code></li>
+    <li>Los tipos disponibles son: <code>int</code>, <code>float</code>, <code>char</code></li>
+    <li>Los comentarios se escriben con <code>//</code> (línea) o <code>/* */</code> (bloque)</li>
+    <li>Los arreglos se declaran con tamaño constante: <code>int arr[5];</code></li>
+  </ul>
+
+  <h3>3.4 Salidas Generadas</h3>
+  <p>El programa produce <strong>7 secciones</strong> en la salida estándar:</p>
+  <table>
+    <thead><tr><th>#</th><th>Sección</th><th>Contenido</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Análisis Léxico</td><td>Lista de todos los tokens: tipo, valor y número de línea. Formato: <code>Token(TIPO, valor, L#)</code></td></tr>
+      <tr><td>2</td><td>Árbol Sintáctico (sin anotar)</td><td>ASA en formato árbol ASCII; muestra la estructura jerárquica del programa antes de la verificación semántica</td></tr>
+      <tr><td>3</td><td>Reglas Semánticas</td><td>Documentación de las reglas aplicadas a cada tipo de nodo</td></tr>
+      <tr><td>4</td><td>Tablas de Tipo</td><td>Tablas de aritmética, comparación y compatibilidad de asignación</td></tr>
+      <tr><td>5</td><td>Análisis Semántico</td><td>Resultado de la verificación: errores, advertencias, tabla de símbolos</td></tr>
+      <tr><td>6</td><td>Árbol Sintáctico Anotado</td><td>El mismo árbol pero con el tipo semántico anotado en cada nodo: <code>[int]</code>, <code>[float]</code>, <code>[bool]</code>, <code>[char]</code></td></tr>
+      <tr><td>7</td><td>Código Intermedio (TAC)</td><td>Three Address Code con temporales <code>t1..tn</code>, etiquetas <code>L1..Ln</code>, y todas las instrucciones TAC</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Instrucciones TAC generadas</h4>
+  <table>
+    <thead><tr><th>Instrucción</th><th>Significado</th><th>Ejemplo</th></tr></thead>
+    <tbody>
+      <tr><td><code>alloc T x</code></td><td>Reserva espacio para variable de tipo T</td><td><code>alloc int a</code></td></tr>
+      <tr><td><code>alloc T x[n]</code></td><td>Reserva arreglo de n elementos</td><td><code>alloc int arr[5]</code></td></tr>
+      <tr><td><code>x = val</code></td><td>Copia / asignación</td><td><code>a = 10</code></td></tr>
+      <tr><td><code>t = a op b</code></td><td>Operación binaria</td><td><code>t1 = b * 2</code></td></tr>
+      <tr><td><code>t = op a</code></td><td>Operación unaria</td><td><code>t2 = !a</code></td></tr>
+      <tr><td><code>t = arr[i]</code></td><td>Lectura de arreglo</td><td><code>t3 = arr[i]</code></td></tr>
+      <tr><td><code>arr[i] = v</code></td><td>Escritura de arreglo</td><td><code>arr[0] = 100</code></td></tr>
+      <tr><td><code>ifFalse t goto L</code></td><td>Salto si condición es falsa</td><td><code>ifFalse t4 goto L2</code></td></tr>
+      <tr><td><code>if t goto L</code></td><td>Salto si condición es verdadera</td><td><code>if t5 goto L1</code></td></tr>
+      <tr><td><code>goto L</code></td><td>Salto incondicional</td><td><code>goto L3</code></td></tr>
+      <tr><td><code>L:</code></td><td>Etiqueta de destino</td><td><code>L1:</code></td></tr>
+      <tr><td><code>print v</code></td><td>Salida de valor</td><td><code>print a</code></td></tr>
+      <tr><td><code>input v</code></td><td>Entrada de valor</td><td><code>input b</code></td></tr>
+      <tr><td><code>return v</code></td><td>Retorno con valor</td><td><code>return c</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.5 Mensajes de Error</h3>
+  <table>
+    <thead><tr><th>Tipo</th><th>Ejemplo</th><th>Causa</th></tr></thead>
+    <tbody>
+      <tr><td>ERROR LÉXICO</td><td><code>L5: carácter inesperado '@'</code></td><td>Carácter no pertenece al alfabeto del lenguaje</td></tr>
+      <tr><td>ERROR SINTÁCTICO</td><td><code>L12: se esperaba ';', encontrado '}'</code></td><td>Token inesperado en la posición actual</td></tr>
+      <tr><td>[ERROR] Semántico</td><td><code>L8: Variable 'z' no declarada</code></td><td>Uso de variable sin declaración previa</td></tr>
+      <tr><td>[ERROR] Semántico</td><td><code>L15: Tipos incompatibles en asignación: float → int</code></td><td>Asignación que requiere reducción de precisión</td></tr>
+      <tr><td>[ERROR] Semántico</td><td><code>L20: switch requiere int o char, no 'float'</code></td><td>Tipo inválido en expresión switch</td></tr>
+      <tr><td>[WARN] Semántico</td><td><code>L9: Posible pérdida de precisión: float → int</code></td><td>Asignación con posible truncamiento</td></tr>
+    </tbody>
+  </table>
+
+  <div class="info-box">
+    <strong>Comportamiento ante errores:</strong> Si se detectan errores semánticos de tipo ERROR, el programa muestra el reporte completo pero <strong>no genera código intermedio</strong>. Las advertencias (WARN) permiten continuar con la generación.
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ §4 PROGRAMAS FUENTE -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">4</div>
+    <h2>Listado de Programas Fuente</h2>
+  </div>
+
+  <p>El proyecto contiene los siguientes archivos fuente en la carpeta <code>App3/</code>:</p>
+  <table>
+    <thead><tr><th>Archivo</th><th>Líneas aprox.</th><th>Responsabilidad</th></tr></thead>
+    <tbody>
+      <tr><td><code>lexer.py</code></td><td>~105</td><td>Análisis léxico. Clase <code>Lexer</code>, enum <code>TT</code>, clase <code>Token</code>.</td></tr>
+      <tr><td><code>ast_nodes.py</code></td><td>~150</td><td>Definición de todos los nodos del ASA con métodos de visualización.</td></tr>
+      <tr><td><code>parser.py</code></td><td>~220</td><td>Parser de descenso recursivo. Una función por regla gramatical.</td></tr>
+      <tr><td><code>symbol_table.py</code></td><td>~55</td><td>Tabla de símbolos con alcance léxico anidado y catálogo global.</td></tr>
+      <tr><td><code>semantic.py</code></td><td>~210</td><td>Analizador semántico. Tablas de tipo. Verificación de construcciones.</td></tr>
+      <tr><td><code>codegen.py</code></td><td>~155</td><td>Generador de código intermedio TAC.</td></tr>
+      <tr><td><code>main.py</code></td><td>~65</td><td>Driver principal. Orquesta las 7 fases y formatea la salida.</td></tr>
+      <tr><td><code>test.txt</code></td><td>~75</td><td>Programa de prueba que ejercita todas las construcciones del lenguaje.</td></tr>
+      <tr><td><code>DOCUMENTACION.html</code></td><td>—</td><td>Este documento.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Estructura de directorios</h3>
+  <div class="diagram">App3/
+├── main.py              ← Driver principal (ejecutar este)
+├── lexer.py             ← Fase 1: Análisis léxico
+├── ast_nodes.py         ← Nodos del árbol sintáctico abstracto
+├── parser.py            ← Fase 2: Análisis sintáctico
+├── symbol_table.py      ← Tabla de símbolos con scoping
+├── semantic.py          ← Fase 3: Análisis semántico + tablas de tipo
+├── codegen.py           ← Fase 4: Generación de código intermedio
+├── test.txt             ← Programa de prueba principal
+└── DOCUMENTACION.html   ← Este documento</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ §5 PROGRAMAS DE PRUEBA -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">5</div>
+    <h2>Programas de Prueba</h2>
+  </div>
+
+  <p>El siguiente programa de prueba (<code>test.txt</code>) cubre <strong>todas las construcciones del lenguaje</strong>:</p>
+  <div class="badge-row">
+    <span class="badge-item">Declaraciones int/float/char</span>
+    <span class="badge-item">Arreglos</span>
+    <span class="badge-item">Asignación</span>
+    <span class="badge-item">Aritmética</span>
+    <span class="badge-item">Comparación</span>
+    <span class="badge-item">Lógicos &amp;&amp; ||</span>
+    <span class="badge-item">NOT !</span>
+    <span class="badge-item">if-else</span>
+    <span class="badge-item">for</span>
+    <span class="badge-item">while</span>
+    <span class="badge-item">do-while</span>
+    <span class="badge-item">switch-case-default</span>
+    <span class="badge-item">print</span>
+    <span class="badge-item">input</span>
+    <span class="badge-item">return</span>
+  </div>
+
+  <pre>program ejemplo {
+    // ── Declaraciones de variables ──────────────────────
+    int a, b, c;
+    float x;
+    char ch;
+    int arr[5];          // arreglo de enteros
+
+    // ── Asignaciones simples ────────────────────────────
+    a = 10;
+    b = 3;
+    x = 2.5;             // float literal
+    ch = 'A';            // char literal
+    arr[0] = 100;        // escritura de arreglo con indice constante
+
+    // ── Expresion aritmetica: int op int → int ──────────
+    c = a + b * 2;       // precedencia: primero *, luego +
+
+    // ── Expresion mixta: int + float → float ───────────
+    x = a + x;           // ampliacion implicita
+
+    // ── BLOQUE_IF con else ──────────────────────────────
+    if (a &gt; b) {
+        print(a, b);
+    } else {
+        print(b, a);
+    }
+
+    // ── BLOQUE_FOR con arreglo ──────────────────────────
+    int i;
+    for (i = 0; i &lt; 5; i = i + 1) {
+        arr[i] = i * a;   // escritura con indice variable
+        print(arr[i]);    // lectura con indice variable
+    }
+
+    // ── BLOQUE_WHILE ────────────────────────────────────
+    while (b &gt; 0) {
+        b = b - 1;
+    }
+
+    // ── BLOQUE_DO ───────────────────────────────────────
+    do {
+        a = a - 1;
+    } while (a &gt; 5);
+
+    // ── BLOQUE_SWITCH ───────────────────────────────────
+    switch (c) {
+        case 8:
+            print(c);
+        case 16:
+            print(a);
+        default:
+            print(b);
+    }
+
+    // ── IN: lectura de datos ─────────────────────────────
+    input(a, b);
+
+    // ── Expresion logica con && ──────────────────────────
+    if (a &gt; 0 &amp;&amp; b &gt; 0) {
+        c = a + b;
+    } else {
+        c = 0;
+    }
+
+    // ── Operador NOT ─────────────────────────────────────
+    if (!a) {
+        print(c);
+    }
+
+    // ── OUT: salida multiple ─────────────────────────────
+    print(a, b, c);
+
+    // ── RETURN ───────────────────────────────────────────
+    return c;
+}</pre>
+
+  <h3>Cobertura de construcciones verificada</h3>
+  <table>
+    <thead><tr><th>Construcción</th><th>Dónde en test.txt</th><th>Resultado semántico</th></tr></thead>
+    <tbody>
+      <tr><td>DEC_VAR (int, float, char, arreglo)</td><td>Líneas 3–6</td><td>Sin error — 7 símbolos declarados</td></tr>
+      <tr><td>Asignación simple</td><td>Líneas 9–13</td><td>Tipos compatibles OK</td></tr>
+      <tr><td>Asignación arreglo <code>arr[0]=100</code></td><td>Línea 13</td><td>int → int OK</td></tr>
+      <tr><td>BINOP aritmético <code>b*2, a+t1</code></td><td>Línea 16</td><td>int*int=int, int+int=int</td></tr>
+      <tr><td>BINOP mixto <code>a+x</code></td><td>Línea 19</td><td>int+float=float ✓ ampliación</td></tr>
+      <tr><td>BINOP comparación <code>a&gt;b</code></td><td>Línea 22</td><td>resultado bool</td></tr>
+      <tr><td>BLOQUE_IF con else</td><td>Líneas 22–26</td><td>condición bool OK</td></tr>
+      <tr><td>BLOQUE_FOR</td><td>Líneas 30–33</td><td>init/cond/upd todos int OK</td></tr>
+      <tr><td>Acceso arreglo <code>arr[i]</code></td><td>Líneas 31–32</td><td>índice int, tipo base int</td></tr>
+      <tr><td>BLOQUE_WHILE</td><td>Líneas 36–38</td><td>condición <code>b&gt;0</code> → bool OK</td></tr>
+      <tr><td>BLOQUE_DO</td><td>Líneas 41–43</td><td>condición <code>a&gt;5</code> → bool OK</td></tr>
+      <tr><td>BLOQUE_SWITCH con case y default</td><td>Líneas 46–53</td><td><code>c</code> es int OK; 3 casos</td></tr>
+      <tr><td>IN (input)</td><td>Línea 56</td><td>variables declaradas OK</td></tr>
+      <tr><td>BINOP lógico <code>&amp;&amp;</code></td><td>Línea 59</td><td>bool &amp;&amp; bool = bool</td></tr>
+      <tr><td>UNOP NOT <code>!a</code></td><td>Línea 66</td><td>!int = bool</td></tr>
+      <tr><td>OUT (print) múltiple</td><td>Línea 71</td><td>Acepta cualquier tipo</td></tr>
+      <tr><td>RETURN</td><td>Línea 74</td><td>retorna c de tipo int</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Extracto del Código Intermedio Generado</h3>
+  <pre># ── Programa: ejemplo ──
+    begin ejemplo
+    alloc int a
+    alloc int b
+    alloc int c
+    alloc float x
+    alloc char ch
+    alloc int arr[5]
+    a = 10
+    b = 3
+    x = 2.5
+    ch = 'A'
+    arr[0] = 100
+    t1 = b * 2          ; precedencia de *
+    t2 = a + t1         ; luego +
+    c = t2
+    t3 = a + x          ; int + float = float
+    x = t3
+    t4 = a > b          ; comparacion → bool en t4
+    ifFalse t4 goto L1  ; rama else
+    print a
+    print b
+    goto L2
+L1:
+    print b
+    print a
+L2:
+    alloc int i
+    i = 0
+L3:
+    t5 = i < 5
+    ifFalse t5 goto L4
+    t6 = i * a
+    arr[i] = t6
+    t7 = arr[i]
+    print t7
+    t8 = i + 1
+    i = t8
+    goto L3
+L4:
+    ...
+    return c
+    end ejemplo</pre>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ PIE DE PÁGINA -->
+<div style="text-align:center; padding: 40px; color: #888; font-size: 9pt;">
+  <p>Documentación generada el 2026-04-09 &nbsp;·&nbsp; App3 — Analizador Semántico y Generador de Código Intermedio</p>
+  <p>Traductores de Lenguaje II &nbsp;·&nbsp; Alumno: Masao</p>
+</div>
+
+</body>
+</html>
