@@ -324,7 +324,7 @@ class Parser:
                 self.expect(TT.RBRACKET)
                 return VarNode(name, idx, ln)
             return VarNode(name, None, ln)
-        if self.check(TT.INT_LIT, TT.FLOAT_LIT, TT.CHAR_LIT):
+        if self.check(TT.INT_LIT, TT.FLOAT_LIT, TT.CHAR_LIT, TT.STR_LIT):
             return self._parse_cons()
         if self.match(TT.LPAREN):
             expr = self.parse_E()
@@ -332,10 +332,11 @@ class Parser:
             return expr
         raise ParseError(f"L{ln}: operando inesperado '{self.cur().value}'")
 
-    # CONS → INT_LIT | FLOAT_LIT | CHAR_LIT
+    # CONS → INT_LIT | FLOAT_LIT | CHAR_LIT | STR_LIT
     def _parse_cons(self):
         tok = self.cur(); self.pos += 1
-        if tok.type == TT.INT_LIT:   return ConstNode(tok.value, 'int',   tok.line)
-        if tok.type == TT.FLOAT_LIT: return ConstNode(tok.value, 'float', tok.line)
-        if tok.type == TT.CHAR_LIT:  return ConstNode(tok.value, 'char',  tok.line)
+        if tok.type == TT.INT_LIT:   return ConstNode(tok.value, 'int',   tok.line, tok.lexeme)
+        if tok.type == TT.FLOAT_LIT: return ConstNode(tok.value, 'float', tok.line, tok.lexeme)
+        if tok.type == TT.CHAR_LIT:  return ConstNode(tok.value, 'char',  tok.line, tok.lexeme)
+        if tok.type == TT.STR_LIT:   return ConstNode(tok.value, 'str',   tok.line, tok.lexeme)
         raise ParseError(f"L{tok.line}: se esperaba constante, encontrado '{tok.value}'")

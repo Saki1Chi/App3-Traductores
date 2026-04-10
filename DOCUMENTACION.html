@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Documentación – Analizador Semántico y Generador de Código Intermedio</title>
+<title>Documentación – Compilador con Menú Interactivo e Intérprete</title>
 <style>
   /* ── tipografía y base ── */
   @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&family=Source+Code+Pro:wght@400;600&display=swap');
@@ -197,14 +197,14 @@
 
   <div class="badge">⚙</div>
 
-  <h1>Analizador Semántico<br>y Generador de<br>Código Intermedio</h1>
-  <h2>Actividad 3 — Escritura de Gramáticas</h2>
+  <h1>Compilador con Menú<br>Interactivo e Intérprete</h1>
+  <h2>Actividad 3 — Compilador Completo para Subconjunto de C</h2>
   <div class="divider"></div>
 
   <div class="meta-grid">
     <span class="label">Alumno</span>      <span class="value">Sergio Heriberto Masao Herrera Hueda</span>
     <span class="label">Materia</span>     <span class="value">Traductores de Lenguaje II</span>
-    <span class="label">Actividad</span>   <span class="value">App3 — Análisis Semántico</span>
+    <span class="label">Actividad</span>   <span class="value">App3 — Compilador Completo (Léxico · Sintáctico · Semántico · TAC · Intérprete)</span>
     <span class="label">Lenguaje</span>    <span class="value">Python 3.11</span>
     <span class="label">Plataforma</span>  <span class="value">Windows 11 Home</span>
     <span class="label">Fecha</span>       <span class="value">Abril 2026</span>
@@ -216,13 +216,15 @@
 <div class="toc-wrap">
   <h2>Tabla de Contenido</h2>
 
-  <div class="toc-entry main"><span class="toc-num">1</span><span class="toc-title">Diseño del Analizador Completo</span></div>
+  <div class="toc-entry main"><span class="toc-num">1</span><span class="toc-title">Diseño del Compilador Completo</span></div>
   <div class="toc-entry"><span class="toc-num">1.1</span><span class="toc-title">Arquitectura y flujo de fases</span></div>
   <div class="toc-entry"><span class="toc-num">1.2</span><span class="toc-title">Gramática del lenguaje (diagramas BNF)</span></div>
   <div class="toc-entry"><span class="toc-num">1.3</span><span class="toc-title">Componentes léxicos y tokens</span></div>
   <div class="toc-entry"><span class="toc-num">1.4</span><span class="toc-title">Reglas semánticas por nodo del ASA</span></div>
   <div class="toc-entry"><span class="toc-num">1.5</span><span class="toc-title">Tablas de tipo</span></div>
   <div class="toc-entry"><span class="toc-num">1.6</span><span class="toc-title">Metodología: Descenso Recursivo</span></div>
+  <div class="toc-entry"><span class="toc-num">1.7</span><span class="toc-title">Menú interactivo — 12 opciones</span></div>
+  <div class="toc-entry"><span class="toc-num">1.8</span><span class="toc-title">Formato de cuádruplos</span></div>
 
   <div class="toc-entry main"><span class="toc-num">2</span><span class="toc-title">Manual Técnico</span></div>
   <div class="toc-entry"><span class="toc-num">2.1</span><span class="toc-title">Descripción de módulos y funciones principales</span></div>
@@ -234,7 +236,7 @@
   <div class="toc-entry"><span class="toc-num">3.1</span><span class="toc-title">Requisitos de instalación</span></div>
   <div class="toc-entry"><span class="toc-num">3.2</span><span class="toc-title">Ejecución del programa</span></div>
   <div class="toc-entry"><span class="toc-num">3.3</span><span class="toc-title">Formato de entrada</span></div>
-  <div class="toc-entry"><span class="toc-num">3.4</span><span class="toc-title">Salidas generadas</span></div>
+  <div class="toc-entry"><span class="toc-num">3.4</span><span class="toc-title">Menú interactivo y salidas</span></div>
   <div class="toc-entry"><span class="toc-num">3.5</span><span class="toc-title">Mensajes de error</span></div>
 
   <div class="toc-entry main"><span class="toc-num">4</span><span class="toc-title">Listado de Programas Fuente</span></div>
@@ -246,11 +248,11 @@
 <div class="section">
   <div class="section-header">
     <div class="section-num">1</div>
-    <h2>Diseño del Analizador Completo</h2>
+    <h2>Diseño del Compilador Completo</h2>
   </div>
 
   <h3>1.1 Arquitectura y Flujo de Fases</h3>
-  <p>El analizador se divide en <strong>6 fases secuenciales</strong>, cada una alimentando a la siguiente:</p>
+  <p>El compilador se divide en <strong>5 fases secuenciales</strong> más un <strong>intérprete</strong> opcional, orquestadas por un menú interactivo:</p>
   <div class="pipeline">
     <div class="phase">Programa<br>fuente (.txt)</div>
     <div class="arrow">→</div>
@@ -260,18 +262,19 @@
     <div class="arrow">→</div>
     <div class="phase">Análisis<br>Semántico</div>
     <div class="arrow">→</div>
-    <div class="phase">ASA<br>Anotado</div>
+    <div class="phase">Generación<br>Cuádruplos</div>
     <div class="arrow">→</div>
-    <div class="phase">Código<br>Intermedio</div>
+    <div class="phase">Intérprete<br>(ejecución)</div>
   </div>
 
   <table>
     <thead><tr><th>Fase</th><th>Módulo</th><th>Entrada</th><th>Salida</th></tr></thead>
     <tbody>
-      <tr><td>Léxico</td><td><code>lexer.py</code></td><td>Texto fuente</td><td>Lista de tokens</td></tr>
+      <tr><td>Léxico</td><td><code>lexer.py</code></td><td>Texto fuente</td><td>Lista de tokens (con lexema original)</td></tr>
       <tr><td>Sintáctico</td><td><code>parser.py</code></td><td>Lista de tokens</td><td>ASA (árbol sin tipos)</td></tr>
       <tr><td>Semántico</td><td><code>semantic.py</code></td><td>ASA + tabla de símbolos</td><td>ASA anotado + errores</td></tr>
-      <tr><td>Generación</td><td><code>codegen.py</code></td><td>ASA anotado</td><td>Código TAC</td></tr>
+      <tr><td>Generación</td><td><code>codegen.py</code></td><td>ASA anotado</td><td>TAC + Cuádruplos (tabla)</td></tr>
+      <tr><td>Ejecución</td><td><code>interpreter.py</code></td><td>ASA anotado</td><td>Salida en consola (tree-walker)</td></tr>
     </tbody>
   </table>
 
@@ -297,7 +300,7 @@ ORDEN     →  DEC_VAR
 
 TIPO      →  'int' | 'float' | 'char'
 
-CONS      →  INT_LIT | FLOAT_LIT | CHAR_LIT
+CONS      →  INT_LIT | FLOAT_LIT | CHAR_LIT | STR_LIT
 
 DEC_VAR   →  TIPO ID ('[' CONS ']')? (',' ID ('[' CONS ']')?)* ';'
 
@@ -343,11 +346,13 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
   <table>
     <thead><tr><th>Categoría</th><th>Token (TT.)</th><th>Patrón / Ejemplos</th></tr></thead>
     <tbody>
-      <tr><td><strong>Palabras reservadas</strong></td><td>PROGRAM, INT, FLOAT, CHAR, IF, ELSE, WHILE, DO, FOR, SWITCH, CASE, DEFAULT, RETURN, PRINT, INPUT</td><td>Texto exacto</td></tr>
-      <tr><td><strong>Identificador</strong></td><td>ID</td><td><code>[a-zA-Z_][a-zA-Z0-9_]*</code></td></tr>
-      <tr><td><strong>Literal entero</strong></td><td>INT_LIT</td><td><code>[0-9]+</code> → ej. <code>42</code></td></tr>
-      <tr><td><strong>Literal flotante</strong></td><td>FLOAT_LIT</td><td><code>[0-9]+\.[0-9]+</code> → ej. <code>3.14</code></td></tr>
-      <tr><td><strong>Literal carácter</strong></td><td>CHAR_LIT</td><td><code>'x'</code> o <code>'\n'</code></td></tr>
+      <tr><td><strong>Palabras reservadas</strong></td><td>PROGRAM, INT, FLOAT, CHAR, IF, ELSE, WHILE, DO, FOR, SWITCH, CASE, DEFAULT, RETURN, PRINT, INPUT</td><td>Texto exacto. <code>printf</code> se acepta como alias de <code>print</code>.</td></tr>
+      <tr><td><strong>Identificador</strong></td><td>ID</td><td><code>[a-zA-Z_][a-zA-Z0-9_]*</code> · Máx. 80 caracteres</td></tr>
+      <tr><td><strong>Literal entero decimal</strong></td><td>INT_LIT</td><td><code>[0-9]+</code> → ej. <code>42</code>, <code>011</code></td></tr>
+      <tr><td><strong>Literal entero hexadecimal</strong></td><td>INT_LIT</td><td><code>0x[0-9a-fA-F]+</code> → ej. <code>0xFF</code>, <code>0x4556ABCD</code><br>Valor almacenado en decimal; lexema original conservado.</td></tr>
+      <tr><td><strong>Literal flotante</strong></td><td>FLOAT_LIT</td><td><code>[0-9]+ ('.' [0-9]+)? ([eE][+-]?[0-9]+)?</code><br>Ej. <code>3.14</code>, <code>1.5E2</code>, <code>3.2E+1</code>, <code>5E-3</code>, <code>4E2</code></td></tr>
+      <tr><td><strong>Literal carácter</strong></td><td>CHAR_LIT</td><td><code>'x'</code> o secuencias de escape: <code>'\n' '\t' '\\' '\0'</code></td></tr>
+      <tr><td><strong>Literal cadena (string)</strong></td><td>STR_LIT</td><td><code>"texto..."</code> · No puede ocupar más de una línea. Soporta <code>\n \t \\ \"</code>.</td></tr>
       <tr><td><strong>Operadores aritméticos</strong></td><td>PLUS, MINUS, MUL, DIV, MOD</td><td><code>+ - * / %</code></td></tr>
       <tr><td><strong>Operadores comparación</strong></td><td>EQ, NEQ, LT, GT, LE, GE</td><td><code>== != &lt; &gt; &lt;= &gt;=</code></td></tr>
       <tr><td><strong>Operadores lógicos</strong></td><td>AND, OR, NOT</td><td><code>&amp;&amp; || !</code></td></tr>
@@ -358,7 +363,16 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
   </table>
 
   <div class="info-box">
-    <strong>Comentarios:</strong> El lexer elimina automáticamente comentarios de línea (<code>//</code>) y de bloque (<code>/* */</code>) antes de tokenizar.
+    <strong>Comentarios:</strong> El lexer elimina automáticamente:
+    <ul style="margin-top:6px; padding-left:20px;">
+      <li>Comentarios de <strong>línea</strong>: <code>// texto hasta fin de línea</code></li>
+      <li>Comentarios de <strong>bloque</strong>: <code>/* ... */</code> — pueden ocupar varias líneas</li>
+      <li>Comentarios de bloque <strong>anidados</strong>: <code>/* nivel1 /* nivel2 */ fin1 */</code> — implementados con contador de profundidad</li>
+    </ul>
+  </div>
+
+  <div class="info-box">
+    <strong>Campo <code>lexeme</code>:</strong> Cada token conserva su representación original en el campo <code>lexeme</code>. Esto permite mostrar <code>0xFF</code> en lugar de <code>255</code> y <code>1.5E2</code> en lugar de <code>150.0</code> en las listas del menú.
   </div>
 
   <h3>1.4 Reglas Semánticas por Nodo del ASA</h3>
@@ -368,7 +382,7 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
       <tr><td><code>DEC_VAR</code></td><td>∀ ID ∈ decls: sym[ID] = tipo</td><td>Declarar en tabla de símbolos; error si ya existe</td></tr>
       <tr><td><code>ASIGN</code></td><td>var.tipo ← E.tipo</td><td>Verificar compatibilidad (OK / WARN / ERROR)</td></tr>
       <tr><td><code>VAR</code></td><td>VAR.tipo = sym[ID].tipo</td><td>Error si ID no declarado; si arreglo verificar índice</td></tr>
-      <tr><td><code>CONST</code></td><td>INT_LIT→int, FLOAT_LIT→float, CHAR_LIT→char</td><td>Tipo inferido en el parser</td></tr>
+      <tr><td><code>CONST</code></td><td>INT_LIT→int, FLOAT_LIT→float, CHAR_LIT→char, STR_LIT→str</td><td>Tipo inferido en el parser; campo <code>lexeme</code> preserva forma original</td></tr>
       <tr><td><code>BINOP aritmético</code></td><td>result = ARITH_TABLE[(t1,t2)]</td><td>Error si combinación inválida</td></tr>
       <tr><td><code>BINOP comparación</code></td><td>result = bool si (t1,t2) ∈ COMPARE_VALID</td><td>Error si tipos incomparables</td></tr>
       <tr><td><code>BINOP lógico</code></td><td>result = bool</td><td>Operandos deben ser int/float/char/bool</td></tr>
@@ -424,6 +438,66 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
     <strong>Ventaja del descenso recursivo:</strong> La estructura del parser refleja directamente la gramática, lo que facilita la depuración, extensión y comprensión del código.
   </div>
   <p>Para la ambigüedad entre <em>asignación</em> y <em>expresión</em> cuando el token actual es un <code>ID</code>, se utiliza exploración hacia adelante (<em>peek-ahead</em>) de hasta 3 tokens para determinar si sigue un <code>=</code> después del posible índice de arreglo.</p>
+
+  <h3>1.7 Menú Interactivo — 12 Opciones</h3>
+  <p>Tras completar las fases de análisis, el programa presenta un <strong>menú interactivo</strong> que permanece activo hasta que el usuario selecciona "Salir":</p>
+
+  <table>
+    <thead><tr><th>Opción</th><th>Acción</th><th>Requiere</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Lista de Identificadores (únicos, ordenados)</td><td>Análisis léxico OK</td></tr>
+      <tr><td>2</td><td>Lista de Constantes Enteras (con lexema original)</td><td>Análisis léxico OK</td></tr>
+      <tr><td>3</td><td>Lista de Constantes Reales (con lexema original)</td><td>Análisis léxico OK</td></tr>
+      <tr><td>4</td><td>Lista de Cadenas / Strings</td><td>Análisis léxico OK</td></tr>
+      <tr><td>5</td><td>Lista de Operadores Aritméticos (<code>+ - * / %</code>)</td><td>Análisis léxico OK</td></tr>
+      <tr><td>6</td><td>Lista de Operadores Lógicos y Relacionales</td><td>Análisis léxico OK</td></tr>
+      <tr><td>7</td><td>Lista de Palabras Reservadas usadas</td><td>Análisis léxico OK</td></tr>
+      <tr><td>8</td><td>Lista de Delimitadores usados</td><td>Análisis léxico OK</td></tr>
+      <tr><td>9</td><td>Todos los componentes léxicos (categoría + lexema + línea)</td><td>Análisis léxico OK</td></tr>
+      <tr><td>10</td><td>Código intermedio: tabla de cuádruplos + TAC</td><td>Sin errores semánticos</td></tr>
+      <tr><td>11</td><td>Ejecutar el programa (intérprete tree-walker)</td><td>Análisis sintáctico OK</td></tr>
+      <tr><td>12</td><td>Salir</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <div class="info-box">
+    <strong>Comportamiento ante errores:</strong> Las opciones indican si no están disponibles (ej. si el análisis léxico falló, las opciones 1–9 muestran aviso). La opción 11 permite ejecutar incluso con advertencias semánticas (WARN), pero pide confirmación si hay errores (ERROR).
+  </div>
+
+  <h3>1.8 Formato de Cuádruplos</h3>
+  <p>La opción 10 del menú muestra el código intermedio en <strong>formato de cuádruplos</strong> (tabla de 4 columnas) además del TAC textual:</p>
+
+  <table>
+    <thead><tr><th>No.</th><th>Operador</th><th>Arg 1</th><th>Arg 2</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>begin</code></td><td>ejemplo</td><td>-</td><td>-</td></tr>
+      <tr><td>2</td><td><code>alloc</code></td><td>int</td><td>-</td><td>a</td></tr>
+      <tr><td>3</td><td><code>:=</code></td><td>10</td><td>-</td><td>a</td></tr>
+      <tr><td>4</td><td><code>*</code></td><td>b</td><td>2</td><td>t1</td></tr>
+      <tr><td>5</td><td><code>+</code></td><td>a</td><td>t1</td><td>t2</td></tr>
+      <tr><td>6</td><td><code>:=</code></td><td>t2</td><td>-</td><td>c</td></tr>
+      <tr><td>7</td><td><code>&gt;</code></td><td>a</td><td>b</td><td>t3</td></tr>
+      <tr><td>8</td><td><code>if_false</code></td><td>t3</td><td>-</td><td>L1</td></tr>
+      <tr><td>9</td><td><code>print</code></td><td>a</td><td>-</td><td>-</td></tr>
+      <tr><td>10</td><td><code>goto</code></td><td>-</td><td>-</td><td>L2</td></tr>
+      <tr><td>11</td><td><code>label</code></td><td>L1</td><td>-</td><td>-</td></tr>
+    </tbody>
+  </table>
+
+  <p>Los operadores de cuádruplo usados son:</p>
+  <div class="badge-row">
+    <span class="badge-item">begin / end</span>
+    <span class="badge-item">alloc</span>
+    <span class="badge-item">:=</span>
+    <span class="badge-item">+ - * / %</span>
+    <span class="badge-item">== != &lt; &gt; &lt;= &gt;=</span>
+    <span class="badge-item">&amp;&amp; ||</span>
+    <span class="badge-item">u- u+ u!</span>
+    <span class="badge-item">if_true / if_false</span>
+    <span class="badge-item">goto / label</span>
+    <span class="badge-item">=[] / []=</span>
+    <span class="badge-item">print / input / return</span>
+  </div>
 </div>
 
 <!-- ══════════════════════════════════════════════════════ §2 MANUAL TÉCNICO -->
@@ -439,11 +513,12 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
   <table>
     <thead><tr><th>Método</th><th>Descripción</th></tr></thead>
     <tbody>
-      <tr><td><code>tokenize()</code></td><td>Punto de entrada. Recorre el texto fuente carácter a carácter y retorna la lista completa de tokens.</td></tr>
-      <tr><td><code>_skip()</code></td><td>Consume espacios en blanco y comentarios (<code>//</code> y <code>/* */</code>) sin generar tokens.</td></tr>
-      <tr><td><code>_read_num()</code></td><td>Reconoce literales enteros y flotantes; determina el tipo por la presencia del punto decimal.</td></tr>
-      <tr><td><code>_read_char()</code></td><td>Procesa literales de carácter entre comillas simples, incluyendo secuencias de escape (<code>\n \t \\</code>).</td></tr>
-      <tr><td><code>_read_id()</code></td><td>Lee identificadores y los contrasta con el diccionario <code>KEYWORDS</code> para asignar el token correcto.</td></tr>
+      <tr><td><code>tokenize()</code></td><td>Punto de entrada. Recorre el texto fuente carácter a carácter y retorna la lista completa de tokens. Cada token lleva <code>type</code>, <code>value</code>, <code>line</code> y <code>lexeme</code>.</td></tr>
+      <tr><td><code>_skip()</code></td><td>Consume espacios en blanco y comentarios (<code>//</code> y <code>/* */</code>). Los comentarios de bloque usan un <strong>contador de profundidad</strong> para soportar anidamiento.</td></tr>
+      <tr><td><code>_read_num()</code></td><td>Reconoce: enteros decimales, <strong>hexadecimales</strong> (<code>0x…</code>) y flotantes con parte fraccionaria y/o <strong>exponente</strong> (<code>E±n</code>).</td></tr>
+      <tr><td><code>_read_char()</code></td><td>Procesa literales de carácter entre comillas simples, incluyendo secuencias de escape (<code>\n \t \\ \0</code>).</td></tr>
+      <tr><td><code>_read_string()</code></td><td><strong>Nuevo.</strong> Procesa literales de cadena entre comillas dobles (<code>"…"</code>). Valida que no crucen fin de línea. Genera token <code>STR_LIT</code>.</td></tr>
+      <tr><td><code>_read_id()</code></td><td>Lee identificadores y los contrasta con <code>KEYWORDS</code>. El alias <code>printf</code> mapea al mismo token que <code>print</code>.</td></tr>
     </tbody>
   </table>
 
@@ -514,8 +589,9 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
   </table>
 
   <h4>codegen.py — Clase <code>CodeGen</code></h4>
+  <p>Genera simultáneamente <strong>TAC</strong> (texto) y <strong>cuádruplos</strong> (lista de tuplas). Cada emisor llama a <code>_e()</code> (TAC) y a <code>_q()</code> (cuádruplo) en paralelo.</p>
   <table>
-    <thead><tr><th>Método</th><th>Instrucción TAC generada</th></tr></thead>
+    <thead><tr><th>Método</th><th>TAC generado / descripción</th></tr></thead>
     <tbody>
       <tr><td><code>g_AssignNode</code></td><td><code>x = expr</code> o <code>x[i] = expr</code></td></tr>
       <tr><td><code>g_BinOpNode</code></td><td><code>t = a op b</code></td></tr>
@@ -525,7 +601,28 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
       <tr><td><code>g_DoWhileNode</code></td><td><code>Lstart: body ... if cond goto Lstart</code></td></tr>
       <tr><td><code>g_ForNode</code></td><td>init + <code>Lstart: ifFalse ... body ... upd ... goto Lstart</code></td></tr>
       <tr><td><code>g_SwitchNode</code></td><td>Comparaciones individuales por case + saltos</td></tr>
+      <tr><td><code>g_ConstNode</code></td><td>Retorna el valor como string; strings con comillas dobles.</td></tr>
       <tr><td><code>_tmp()</code> / <code>_lbl()</code></td><td>Genera nombres únicos: <code>t1,t2,…</code> / <code>L1,L2,…</code></td></tr>
+      <tr><td><code>get_code()</code></td><td>Retorna el TAC completo como texto.</td></tr>
+      <tr><td><code>get_quadruples()</code></td><td><strong>Nuevo.</strong> Retorna la tabla de cuádruplos formateada con columnas alineadas: No. · Operador · Arg1 · Arg2 · Resultado.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>interpreter.py — Clase <code>Interpreter</code> (nuevo módulo)</h4>
+  <p>Intérprete <strong>tree-walker</strong>: recorre el ASA y ejecuta cada nodo directamente, sin pasar por el TAC.</p>
+  <table>
+    <thead><tr><th>Método</th><th>Descripción</th></tr></thead>
+    <tbody>
+      <tr><td><code>run(tree)</code></td><td>Punto de entrada público. Ejecuta el programa y captura <code>ReturnSignal</code> y errores de runtime.</td></tr>
+      <tr><td><code>execute(node)</code></td><td>Dispatcher de sentencias: llama a <code>_exec_NombreClase</code>.</td></tr>
+      <tr><td><code>evaluate(node)</code></td><td>Dispatcher de expresiones: llama a <code>_eval_NombreClase</code>, retorna el valor calculado.</td></tr>
+      <tr><td><code>_exec_ForNode</code></td><td>Asigna <code>init_id</code>, evalúa condición, ejecuta cuerpo y actualiza <code>upd_id</code> en cada iteración.</td></tr>
+      <tr><td><code>_exec_SwitchNode</code></td><td>Compara el valor de la expresión con cada <code>case</code>; ejecuta el primero que coincide o <code>default</code>.</td></tr>
+      <tr><td><code>_exec_PrintNode</code></td><td>Evalúa cada expresión y la imprime en consola; floats enteros se muestran sin decimal.</td></tr>
+      <tr><td><code>_exec_InputNode</code></td><td>Lee desde <code>stdin</code>; convierte automáticamente a int, float, char o string según el formato.</td></tr>
+      <tr><td><code>_eval_BinOpNode</code></td><td>Aplica el operador; usa <code>_to_num()</code> para convertir chars a su valor ASCII en aritmética.</td></tr>
+      <tr><td><code>_to_num(v)</code></td><td>Convierte chars a <code>ord(v)</code>, bools a <code>int</code>, strings vacías a 0.</td></tr>
+      <tr><td><code>_push() / _pop()</code></td><td>Maneja la pila de ámbitos para el scoping por bloque.</td></tr>
     </tbody>
   </table>
 
@@ -539,8 +636,8 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
       <tr><td>Editor utilizado</td><td>Claude Code (CLI) + VS Code</td></tr>
       <tr><td>Dependencias externas</td><td>Ninguna (solo biblioteca estándar de Python)</td></tr>
       <tr><td>Módulos Python utilizados</td><td><code>sys</code>, <code>os</code>, <code>io</code>, <code>enum</code></td></tr>
-      <tr><td>Archivos del proyecto</td><td>7 módulos Python + 1 archivo de prueba</td></tr>
-      <tr><td>Líneas de código totales</td><td>≈ 850 líneas</td></tr>
+      <tr><td>Archivos del proyecto</td><td>8 módulos Python + 1 archivo de prueba</td></tr>
+      <tr><td>Líneas de código totales</td><td>≈ 1 300 líneas</td></tr>
     </tbody>
   </table>
 
@@ -551,6 +648,11 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
     <span class="badge-item green">Fácil de extender</span>
     <span class="badge-item green">Scoping estático</span>
     <span class="badge-item green">Tipos inferidos automáticamente</span>
+    <span class="badge-item green">Menú interactivo</span>
+    <span class="badge-item green">Intérprete incluido</span>
+    <span class="badge-item green">Cuádruplos + TAC</span>
+    <span class="badge-item green">Comentarios anidados</span>
+    <span class="badge-item green">Hex y exponentes</span>
   </div>
   <ul class="fancy">
     <li><strong>Modularidad total:</strong> cada fase es un módulo independiente con interfaz clara.</li>
@@ -558,8 +660,11 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
     <li><strong>Árbol anotado:</strong> los tipos semánticos quedan almacenados en el ASA, facilitando fases posteriores.</li>
     <li><strong>Tabla de símbolos con scoping:</strong> soporta alcance léxico anidado mediante pila de diccionarios.</li>
     <li><strong>Detección diferenciada de errores:</strong> distingue entre ERROR (fatal) y WARN (advertencia de precisión).</li>
-    <li><strong>TAC estándar:</strong> el código de tres direcciones generado es compatible con optimizadores convencionales.</li>
-    <li><strong>Extensible:</strong> agregar un nuevo tipo de nodo requiere solo añadir un método <code>v_NuevoNodo</code> y <code>g_NuevoNodo</code>.</li>
+    <li><strong>Doble salida de código intermedio:</strong> TAC legible para humanos + cuádruplos en tabla para análisis formal.</li>
+    <li><strong>Intérprete tree-walker:</strong> el programa se puede ejecutar directamente desde el menú, sin necesidad de compilar a código máquina.</li>
+    <li><strong>Lexer completo:</strong> soporta hexadecimales, exponentes, strings, comentarios anidados y conserva el lexema original para visualización fiel.</li>
+    <li><strong>Menú interactivo de 12 opciones:</strong> permite explorar el resultado del análisis de forma organizada y repetidamente sin reiniciar.</li>
+    <li><strong>Extensible:</strong> agregar un nuevo tipo de nodo requiere solo añadir un método <code>v_NuevoNodo</code>, <code>g_NuevoNodo</code> y <code>_exec/_eval_NuevoNodo</code>.</li>
   </ul>
 
   <h3>2.4 Limitaciones Conocidas</h3>
@@ -570,8 +675,9 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
     <li><strong>Aritmética de punteros no soportada:</strong> no existe el tipo puntero.</li>
     <li><strong>Sin optimización del TAC:</strong> el código intermedio no aplica optimizaciones (eliminación de subexpresiones comunes, propagación de constantes).</li>
     <li><strong>Arreglos unidimensionales únicamente:</strong> no se soportan arreglos multidimensionales.</li>
-    <li><strong>Sin verificación de rango de arreglos:</strong> no se valida en tiempo de compilación si el índice está fuera de rango.</li>
-    <li><strong>TAC no ejecutable directamente:</strong> se requiere un generador de código máquina adicional para ejecutar el código intermedio.</li>
+    <li><strong>Verificación de rango solo en ejecución:</strong> el índice fuera de rango no se detecta en compilación; el intérprete lo captura en tiempo de ejecución.</li>
+    <li><strong>Strings solo en <code>print</code>:</strong> los literales de cadena se pueden imprimir pero no asignar a variables (no hay tipo <code>str</code> declarable).</li>
+    <li><strong>Sin <code>break</code> en switch:</strong> conforme a la gramática definida, los casos no tienen <code>break</code>; el primer caso coincidente se ejecuta y no hay caída (<em>fall-through</em>).</li>
     <li><strong>Codificación:</strong> requiere que la terminal soporte UTF-8 (<code>sys.stdout.reconfigure</code> se aplica automáticamente en Windows).</li>
   </ul>
 </div>
@@ -600,10 +706,36 @@ IN        →  'input' '(' variable (',' variable)* ')' ';'</div>
 python main.py
 
 # Usar un archivo específico
-python main.py mi_programa.txt
+python main.py mi_programa.txt</pre>
 
-# Redirigir la salida a un archivo
-python main.py > salida.txt</pre>
+  <p>Al ejecutar, el programa:</p>
+  <ol style="margin: 10px 0 10px 24px; line-height: 1.9;">
+    <li>Muestra el código fuente del archivo</li>
+    <li>Ejecuta las 4 fases de análisis con reporte de estado (<code>OK</code> / <code>ERROR</code>)</li>
+    <li>Muestra el <strong>menú interactivo</strong> con las 12 opciones</li>
+    <li>Permanece en el menú hasta que el usuario seleccione <strong>12 (Salir)</strong></li>
+  </ol>
+
+  <pre>================================================================
+  COMPILADOR — SUBCONJUNTO DE C
+  Archivo: C:\App3\test.txt
+================================================================
+  Fase 1 · Análisis léxico ............ OK  (238 tokens)
+  Fase 2 · Análisis sintáctico ........ OK
+  Fase 3 · Análisis semántico ......... OK
+  Fase 4 · Generación de código ....... OK  (88 cuádruplos)
+
+================================================================
+  MENÚ PRINCIPAL
+================================================================
+   1.  Lista de Identificadores
+   2.  Lista de Constantes Enteras
+   ...
+  10.  Mostrar Código Intermedio (Cuádruplos)
+  11.  Ejecutar el Programa
+  12.  Salir
+================================================================
+  Seleccione una opción [1-12]: _</pre>
 
   <div class="info-box">
     <strong>En Windows:</strong> si la terminal muestra error de codificación, asegurarse de que la terminal soporte UTF-8. El programa lo configura automáticamente vía <code>sys.stdout.reconfigure(encoding='utf-8')</code>.
@@ -661,22 +793,19 @@ python main.py > salida.txt</pre>
     <li>Los arreglos se declaran con tamaño constante: <code>int arr[5];</code></li>
   </ul>
 
-  <h3>3.4 Salidas Generadas</h3>
-  <p>El programa produce <strong>7 secciones</strong> en la salida estándar:</p>
+  <h3>3.4 Menú Interactivo y Salidas</h3>
+  <p>Las salidas se obtienen bajo demanda a través del menú. Cada opción produce:</p>
   <table>
-    <thead><tr><th>#</th><th>Sección</th><th>Contenido</th></tr></thead>
+    <thead><tr><th>Opción</th><th>Salida generada</th><th>Formato</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Análisis Léxico</td><td>Lista de todos los tokens: tipo, valor y número de línea. Formato: <code>Token(TIPO, valor, L#)</code></td></tr>
-      <tr><td>2</td><td>Árbol Sintáctico (sin anotar)</td><td>ASA en formato árbol ASCII; muestra la estructura jerárquica del programa antes de la verificación semántica</td></tr>
-      <tr><td>3</td><td>Reglas Semánticas</td><td>Documentación de las reglas aplicadas a cada tipo de nodo</td></tr>
-      <tr><td>4</td><td>Tablas de Tipo</td><td>Tablas de aritmética, comparación y compatibilidad de asignación</td></tr>
-      <tr><td>5</td><td>Análisis Semántico</td><td>Resultado de la verificación: errores, advertencias, tabla de símbolos</td></tr>
-      <tr><td>6</td><td>Árbol Sintáctico Anotado</td><td>El mismo árbol pero con el tipo semántico anotado en cada nodo: <code>[int]</code>, <code>[float]</code>, <code>[bool]</code>, <code>[char]</code></td></tr>
-      <tr><td>7</td><td>Código Intermedio (TAC)</td><td>Three Address Code con temporales <code>t1..tn</code>, etiquetas <code>L1..Ln</code>, y todas las instrucciones TAC</td></tr>
+      <tr><td>1–8</td><td>Lista de tokens de la categoría seleccionada (valores únicos)</td><td>Lista numerada con lexema original</td></tr>
+      <tr><td>9</td><td>Todos los componentes léxicos del programa</td><td>Tabla: No. · Categoría · Lexema · Línea</td></tr>
+      <tr><td>10</td><td>Código intermedio completo</td><td>Tabla de cuádruplos + TAC textual</td></tr>
+      <tr><td>11</td><td>Resultado de la ejecución del programa</td><td>Salida directa en consola; <code>input()</code> lee del teclado</td></tr>
     </tbody>
   </table>
 
-  <h4>Instrucciones TAC generadas</h4>
+  <h4>Instrucciones TAC generadas (opción 10)</h4>
   <table>
     <thead><tr><th>Instrucción</th><th>Significado</th><th>Ejemplo</th></tr></thead>
     <tbody>
@@ -707,11 +836,22 @@ python main.py > salida.txt</pre>
       <tr><td>[ERROR] Semántico</td><td><code>L15: Tipos incompatibles en asignación: float → int</code></td><td>Asignación que requiere reducción de precisión</td></tr>
       <tr><td>[ERROR] Semántico</td><td><code>L20: switch requiere int o char, no 'float'</code></td><td>Tipo inválido en expresión switch</td></tr>
       <tr><td>[WARN] Semántico</td><td><code>L9: Posible pérdida de precisión: float → int</code></td><td>Asignación con posible truncamiento</td></tr>
+      <tr><td>[ERROR DE EJECUCIÓN]</td><td><code>L31: Índice 7 fuera de rango en 'arr' [0..4]</code></td><td>Acceso a arreglo con índice inválido en el intérprete</td></tr>
+      <tr><td>[ERROR DE EJECUCIÓN]</td><td><code>L44: División por cero</code></td><td>División o módulo con divisor cero en el intérprete</td></tr>
+      <tr><td>ERROR LÉXICO (string)</td><td><code>L7: cadena no cerrada antes de fin de línea</code></td><td>String que cruza un salto de línea</td></tr>
+      <tr><td>ERROR LÉXICO (hex)</td><td><code>L12: constante hexadecimal inválida</code></td><td><code>0x</code> sin dígitos hexadecimales</td></tr>
+      <tr><td>ERROR LÉXICO (exp)</td><td><code>L15: exponente vacío en constante real</code></td><td><code>1.5E</code> sin dígitos en el exponente</td></tr>
     </tbody>
   </table>
 
   <div class="info-box">
-    <strong>Comportamiento ante errores:</strong> Si se detectan errores semánticos de tipo ERROR, el programa muestra el reporte completo pero <strong>no genera código intermedio</strong>. Las advertencias (WARN) permiten continuar con la generación.
+    <strong>Comportamiento ante errores:</strong>
+    <ul style="margin-top:6px; padding-left:20px;">
+      <li>Errores <strong>léxicos o sintácticos</strong>: se reportan inmediatamente y se detiene la fase correspondiente. Las opciones del menú afectadas quedan no disponibles.</li>
+      <li>Errores <strong>semánticos ERROR</strong>: se reportan y no se genera código intermedio (opción 10 no disponible). La opción 11 pregunta si se desea ejecutar de todas formas.</li>
+      <li>Errores <strong>semánticos WARN</strong>: se reportan pero el análisis continúa normalmente.</li>
+      <li>Errores de <strong>ejecución</strong>: el intérprete los captura y muestra un mensaje descriptivo, devolviendo el control al menú.</li>
+    </ul>
   </div>
 </div>
 
@@ -726,13 +866,14 @@ python main.py > salida.txt</pre>
   <table>
     <thead><tr><th>Archivo</th><th>Líneas aprox.</th><th>Responsabilidad</th></tr></thead>
     <tbody>
-      <tr><td><code>lexer.py</code></td><td>~105</td><td>Análisis léxico. Clase <code>Lexer</code>, enum <code>TT</code>, clase <code>Token</code>.</td></tr>
-      <tr><td><code>ast_nodes.py</code></td><td>~150</td><td>Definición de todos los nodos del ASA con métodos de visualización.</td></tr>
-      <tr><td><code>parser.py</code></td><td>~220</td><td>Parser de descenso recursivo. Una función por regla gramatical.</td></tr>
+      <tr><td><code>lexer.py</code></td><td>~155</td><td>Análisis léxico. Clase <code>Lexer</code>, enum <code>TT</code>, clase <code>Token</code>. Soporta hex, exponentes, strings, comentarios anidados.</td></tr>
+      <tr><td><code>ast_nodes.py</code></td><td>~155</td><td>Definición de todos los nodos del ASA con métodos de visualización. <code>ConstNode</code> con campo <code>lexeme</code>.</td></tr>
+      <tr><td><code>parser.py</code></td><td>~225</td><td>Parser de descenso recursivo. Una función por regla gramatical. Reconoce <code>STR_LIT</code>.</td></tr>
       <tr><td><code>symbol_table.py</code></td><td>~55</td><td>Tabla de símbolos con alcance léxico anidado y catálogo global.</td></tr>
       <tr><td><code>semantic.py</code></td><td>~210</td><td>Analizador semántico. Tablas de tipo. Verificación de construcciones.</td></tr>
-      <tr><td><code>codegen.py</code></td><td>~155</td><td>Generador de código intermedio TAC.</td></tr>
-      <tr><td><code>main.py</code></td><td>~65</td><td>Driver principal. Orquesta las 7 fases y formatea la salida.</td></tr>
+      <tr><td><code>codegen.py</code></td><td>~185</td><td>Generador de código intermedio TAC + cuádruplos. Método <code>get_quadruples()</code>.</td></tr>
+      <tr><td><code>interpreter.py</code></td><td>~175</td><td><strong>Nuevo.</strong> Intérprete tree-walker. Ejecuta el ASA directamente. Soporta todas las construcciones del lenguaje.</td></tr>
+      <tr><td><code>main.py</code></td><td>~170</td><td>Driver principal con menú interactivo de 12 opciones.</td></tr>
       <tr><td><code>test.txt</code></td><td>~75</td><td>Programa de prueba que ejercita todas las construcciones del lenguaje.</td></tr>
       <tr><td><code>DOCUMENTACION.html</code></td><td>—</td><td>Este documento.</td></tr>
     </tbody>
@@ -740,13 +881,14 @@ python main.py > salida.txt</pre>
 
   <h3>Estructura de directorios</h3>
   <div class="diagram">App3/
-├── main.py              ← Driver principal (ejecutar este)
-├── lexer.py             ← Fase 1: Análisis léxico
+├── main.py              ← Driver principal + menú interactivo (ejecutar este)
+├── lexer.py             ← Fase 1: Análisis léxico (hex, exp, strings, comentarios anidados)
 ├── ast_nodes.py         ← Nodos del árbol sintáctico abstracto
-├── parser.py            ← Fase 2: Análisis sintáctico
+├── parser.py            ← Fase 2: Análisis sintáctico (descenso recursivo)
 ├── symbol_table.py      ← Tabla de símbolos con scoping
 ├── semantic.py          ← Fase 3: Análisis semántico + tablas de tipo
-├── codegen.py           ← Fase 4: Generación de código intermedio
+├── codegen.py           ← Fase 4: Generación TAC + cuádruplos
+├── interpreter.py       ← Fase 5: Intérprete tree-walker (NUEVO)
 ├── test.txt             ← Programa de prueba principal
 └── DOCUMENTACION.html   ← Este documento</div>
 </div>
@@ -775,6 +917,10 @@ python main.py > salida.txt</pre>
     <span class="badge-item">print</span>
     <span class="badge-item">input</span>
     <span class="badge-item">return</span>
+    <span class="badge-item green">Strings "…"</span>
+    <span class="badge-item green">Hex 0x…</span>
+    <span class="badge-item green">Exponente E±n</span>
+    <span class="badge-item green">Comentarios anidados</span>
   </div>
 
   <pre>program ejemplo {
@@ -853,6 +999,57 @@ python main.py > salida.txt</pre>
     return c;
 }</pre>
 
+  <h3>Programa de Prueba 2 — Nuevas Características Léxicas</h3>
+  <p>Este programa ejercita las características añadidas: constantes hexadecimales, reales con exponente, strings y comentarios anidados.</p>
+
+  <pre>program prueba_lexer_extendido {
+    /* Comentario de bloque
+       /* anidado nivel 2 */
+       de vuelta al nivel 1 */
+
+    int n;
+    float f;
+
+    // Constante hexadecimal: 0xFF = 255
+    n = 0xFF;
+
+    // Constante real con exponente
+    f = 1.5E2;          /* 150.0 */
+    n = 3.2E+1;         /* 32 (truncado a int con WARN) */
+
+    // String en print (alias printf también funciona)
+    print("Valor de n:");
+    print(n, f);
+
+    // Combinar hex y exponente en expresión
+    if (n > 0xFF) {
+        print("mayor que 255");
+    } else {
+        print("menor o igual");
+    }
+
+    return n;
+}</pre>
+
+  <h4>Salida esperada al ejecutar (opción 11 del menú)</h4>
+  <pre>Valor de n:
+32 150
+menor o igual
+
+  [Programa finalizado]</pre>
+
+  <h4>Constantes enteras reconocidas (opción 2)</h4>
+  <pre>   1.  0xFF</pre>
+
+  <h4>Constantes reales reconocidas (opción 3)</h4>
+  <pre>   1.  1.5E2
+   2.  3.2E+1</pre>
+
+  <h4>Cadenas reconocidas (opción 4)</h4>
+  <pre>   1.  "Valor de n:"
+   2.  "mayor que 255"
+   3.  "menor o igual"</pre>
+
   <h3>Cobertura de construcciones verificada</h3>
   <table>
     <thead><tr><th>Construcción</th><th>Dónde en test.txt</th><th>Resultado semántico</th></tr></thead>
@@ -925,7 +1122,7 @@ L4:
 
 <!-- ══════════════════════════════════════════════════════ PIE DE PÁGINA -->
 <div style="text-align:center; padding: 40px; color: #888; font-size: 9pt;">
-  <p>Documentación generada el 2026-04-09 &nbsp;·&nbsp; App3 — Analizador Semántico y Generador de Código Intermedio</p>
+  <p>Documentación actualizada el 2026-04-09 &nbsp;·&nbsp; App3 — Compilador con Menú Interactivo e Intérprete</p>
   <p>Traductores de Lenguaje II &nbsp;·&nbsp; Alumno: Masao</p>
 </div>
 

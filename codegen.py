@@ -1,53 +1,91 @@
 # =============================================================================
-# codegen.py - Generador de Código Intermedio (Código de Tres Direcciones)
-#   Formato TAC (Three Address Code):
-#     t1 = a op b        (operación binaria)
-#     t1 = op a          (operación unaria)
-#     t1 = a             (copia)
-#     t1 = a[i]          (lectura de arreglo)
-#     a[i] = t1          (escritura de arreglo)
-#     ifFalse t goto L   (salto condicional falso)
-#     if t goto L        (salto condicional verdadero)
-#     goto L             (salto incondicional)
-#     L:                 (etiqueta)
-#     print a            (salida)
-#     input a            (entrada)
-#     return a           (retorno)
-#     alloc T x          (reserva de variable)
-#     alloc T x[n]       (reserva de arreglo)
+# codegen.py - Generador de Código Intermedio
+#   Genera simultáneamente:
+#     • TAC  (Three Address Code) — texto legible
+#     • Cuádruplos (op, arg1, arg2, resultado) — tabla
 # =============================================================================
 from ast_nodes import *
 
 class CodeGen:
     def __init__(self):
-        self.code = []
-        self._tc = 0   # contador de temporales
-        self._lc = 0   # contador de etiquetas
+        self.code  = []    # líneas TAC
+        self.quads = []    # lista de (op, arg1, arg2, resultado)
+        self._tc   = 0     # contador de temporales
+        self._lc   = 0     # contador de etiquetas
 
     # ── factory ───────────────────────────────────────────────────────────────
-    def _tmp(self):
-        self._tc += 1; return f"t{self._tc}"
+    def _tmp(self): self._tc += 1; return f"t{self._tc}"
+    def _lbl(self): self._lc += 1; return f"L{self._lc}"
 
-    def _lbl(self):
-        self._lc += 1; return f"L{self._lc}"
+    # ── emisores duales (TAC + cuádruplo) ────────────────────────────────────
+    def _e(self, line): self.code.append(line)
 
-    # ── emisores ──────────────────────────────────────────────────────────────
-    def _e(self, line):          self.code.append(line)
-    def _label(self, L):         self._e(f"{L}:")
-    def _goto(self, L):          self._e(f"    goto {L}")
-    def _if(self, cond, L):      self._e(f"    if {cond} goto {L}")
-    def _ifF(self, cond, L):     self._e(f"    ifFalse {cond} goto {L}")
-    def _copy(self, dst, src):   self._e(f"    {dst} = {src}")
-    def _bin(self, dst, a, op, b): self._e(f"    {dst} = {a} {op} {b}")
-    def _un(self, dst, op, a):   self._e(f"    {dst} = {op}{a}")
-    def _arrd(self, dst, arr, i):self._e(f"    {dst} = {arr}[{i}]")
-    def _arrw(self, arr, i, v):  self._e(f"    {arr}[{i}] = {v}")
-    def _print(self, v):         self._e(f"    print {v}")
-    def _input(self, v):         self._e(f"    input {v}")
-    def _ret(self, v=None):      self._e(f"    return{(' '+v) if v else ''}")
+    def _q(self, op, a1='-', a2='-', res='-'):
+        self.quads.append((str(op), str(a1), str(a2), str(res)))
+
+    def _begin(self, name):
+        self._e(f"    begin {name}")
+        self._q('begin', name)
+
+    def _end(self, name):
+        self._e(f"    end {name}")
+        self._q('end', name)
+
+    def _label(self, L):
+        self._e(f"{L}:")
+        self._q('label', L)
+
+    def _goto(self, L):
+        self._e(f"    goto {L}")
+        self._q('goto', res=L)
+
+    def _if(self, cond, L):
+        self._e(f"    if {cond} goto {L}")
+        self._q('if_true', cond, res=L)
+
+    def _ifF(self, cond, L):
+        self._e(f"    ifFalse {cond} goto {L}")
+        self._q('if_false', cond, res=L)
+
+    def _copy(self, dst, src):
+        self._e(f"    {dst} = {src}")
+        self._q(':=', src, res=dst)
+
+    def _bin(self, dst, a, op, b):
+        self._e(f"    {dst} = {a} {op} {b}")
+        self._q(op, a, b, dst)
+
+    def _un(self, dst, op, a):
+        self._e(f"    {dst} = {op}{a}")
+        self._q(f'u{op}', a, res=dst)
+
+    def _arrd(self, dst, arr, i):
+        self._e(f"    {dst} = {arr}[{i}]")
+        self._q('=[]', arr, i, dst)
+
+    def _arrw(self, arr, i, v):
+        self._e(f"    {arr}[{i}] = {v}")
+        self._q('[]=', v, i, arr)
+
+    def _print(self, v):
+        self._e(f"    print {v}")
+        self._q('print', v)
+
+    def _input(self, v):
+        self._e(f"    input {v}")
+        self._q('input', res=v)
+
+    def _ret(self, v=None):
+        self._e(f"    return{(' ' + str(v)) if v else ''}")
+        self._q('return', v if v else '-')
+
     def _alloc(self, t, name, sz=None):
-        if sz: self._e(f"    alloc {t} {name}[{sz}]")
-        else:  self._e(f"    alloc {t} {name}")
+        if sz:
+            self._e(f"    alloc {t} {name}[{sz}]")
+            self._q('alloc', t, str(sz), f'{name}[]')
+        else:
+            self._e(f"    alloc {t} {name}")
+            self._q('alloc', t, res=name)
 
     # ── dispatcher ────────────────────────────────────────────────────────────
     def gen(self, node):
@@ -62,9 +100,9 @@ class CodeGen:
     # ── nodos ─────────────────────────────────────────────────────────────────
     def g_ProgramNode(self, node):
         self._e(f"# ── Programa: {node.name} ──")
-        self._e(f"    begin {node.name}")
+        self._begin(node.name)
         self.gen(node.block)
-        self._e(f"    end {node.name}")
+        self._end(node.name)
 
     def g_BlockNode(self, node):
         for s in node.stmts: self.gen(s)
@@ -102,12 +140,13 @@ class CodeGen:
             if var.index is not None:
                 idx = self.gen(var.index)
                 self._e(f"    input {var.name}[{idx}]")
+                self._q('input', res=f'{var.name}[{idx}]')
             else:
                 self._input(var.name)
 
     # ── if-else ───────────────────────────────────────────────────────────────
     def g_IfNode(self, node):
-        cond = self.gen(node.cond)
+        cond   = self.gen(node.cond)
         l_else = self._lbl()
         l_end  = self._lbl()
         self._ifF(cond, l_else)
@@ -140,7 +179,7 @@ class CodeGen:
 
     # ── for ───────────────────────────────────────────────────────────────────
     def g_ForNode(self, node):
-        init_v = self.gen(node.init_e)
+        init_v  = self.gen(node.init_e)
         self._copy(node.init_id, init_v)
         l_start = self._lbl()
         l_end   = self._lbl()
@@ -158,7 +197,6 @@ class CodeGen:
         expr_v = self.gen(node.expr)
         lbls   = [self._lbl() for _ in node.cases]
         l_end  = self._lbl()
-        # comparaciones
         for i, case in enumerate(node.cases):
             if case.expr is not None:
                 cv = self.gen(case.expr)
@@ -168,7 +206,6 @@ class CodeGen:
             else:
                 self._goto(lbls[i])
         self._goto(l_end)
-        # cuerpos
         for i, case in enumerate(node.cases):
             self._label(lbls[i])
             self.gen(case.body)
@@ -200,8 +237,20 @@ class CodeGen:
     def g_ConstNode(self, node):
         if node.const_type == 'char':
             return f"'{node.value}'"
+        if node.const_type == 'str':
+            return f'"{node.value}"'
         return str(node.value)
 
-    # ── resultado final ───────────────────────────────────────────────────────
+    # ── salida ────────────────────────────────────────────────────────────────
     def get_code(self):
         return "\n".join(self.code)
+
+    def get_quadruples(self):
+        """Devuelve los cuádruplos formateados como tabla."""
+        W = 12
+        header = f"  {'No.':>4}  {'Operador':<{W}}  {'Arg 1':<{W}}  {'Arg 2':<{W}}  {'Resultado':<{W}}"
+        sep    = "  " + "-" * (len(header) - 2)
+        lines  = [header, sep]
+        for i, (op, a1, a2, res) in enumerate(self.quads, 1):
+            lines.append(f"  {i:>4}  {op:<{W}}  {a1:<{W}}  {a2:<{W}}  {res:<{W}}")
+        return "\n".join(lines)

@@ -181,12 +181,12 @@ class VarNode(Node):
     def children(self): return [self.index] if self.index else []
 
 class ConstNode(Node):
-    """Constante literal: int_const | float_const | char_const"""
-    def __init__(self, value, const_type, line=0):
+    """Constante literal: int_const | float_const | char_const | str_const"""
+    def __init__(self, value, const_type, line=0, lexeme=None):
         super().__init__('CONST', line)
         self.value = value; self.const_type = const_type
         self.sem_type = const_type  # conocido desde el parse
+        self.lexeme = lexeme or str(value)
     def label(self):
-        v = f"'{self.value}'" if self.const_type == 'char' else str(self.value)
-        return f"CONST: {v} [{self.const_type}]"
+        return f"CONST: {self.lexeme} [{self.const_type}]"
     def children(self): return []
